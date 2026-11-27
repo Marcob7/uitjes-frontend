@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { getSafeFeedbackPageUrl } from "@/lib/feedback";
 
 export default function FeedbackTestPage() {
   const [message, setMessage] = useState("Dit is een test feedback bericht (min 10 tekens).");
@@ -19,7 +20,7 @@ export default function FeedbackTestPage() {
         body: JSON.stringify({
           message,
           email: "test@example.com",
-          page_url: window.location.href,
+          page_url: getSafeFeedbackPageUrl(window.location.href, window.location.origin),
         }),
       });
 

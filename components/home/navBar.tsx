@@ -11,6 +11,7 @@ import { useLocale } from "@/components/i18n/LocaleProvider";
 import { localePathname, withoutLocalePrefix } from "@/lib/i18n/config";
 import { getFocusTrapTarget } from "@/lib/a11y/focusTrap";
 import {
+  getCurrentNavigationItemId,
   loginNavigationItem,
   mainNavigationItems,
   savedNavigationItem,
@@ -58,7 +59,7 @@ export default function NavBar({ position = "absolute" }: NavBarProps) {
   const { locale, messages, t } = useLocale();
   const { isAuthenticated, status } = useAuth();
   const desktopNavigationItems = mainNavigationItems.filter(
-    (item) => item.href !== searchNavigationItem.href,
+    (item) => item.id !== searchNavigationItem.id,
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -273,10 +274,10 @@ export default function NavBar({ position = "absolute" }: NavBarProps) {
         <nav aria-label={messages.navigation.main} className="hidden min-w-0 flex-1 lg:block">
           <ul className="flex items-center justify-center gap-[clamp(1rem,2.1vw,2rem)]">
             {desktopNavigationItems.map((item) => {
-              const active = isCurrentPath(unlocalizedPathname, item.href);
+              const active = getCurrentNavigationItemId(unlocalizedPathname) === item.id;
 
               return (
-                <li key={item.href}>
+                <li key={item.id}>
                   <Link
                     href={localePathname(item.href, locale)}
                     aria-current={active ? "page" : undefined}
@@ -412,10 +413,10 @@ export default function NavBar({ position = "absolute" }: NavBarProps) {
           <nav aria-label={messages.navigation.mobileMain}>
             <ul className="grid gap-1">
               {mainNavigationItems.map((item) => {
-                const active = isCurrentPath(unlocalizedPathname, item.href);
+                const active = getCurrentNavigationItemId(unlocalizedPathname) === item.id;
 
                 return (
-                  <li key={`mobile-${item.href}`}>
+                  <li key={`mobile-${item.id}`}>
                     <Link
                       href={localePathname(item.href, locale)}
                       aria-current={active ? "page" : undefined}

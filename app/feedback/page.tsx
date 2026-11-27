@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { PageContainer, PageEyebrow } from "@/components/ui";
 import { AppInput, AppTextarea } from "@/components/ui/app";
 import { apiFetchAuth } from "@/lib/api";
-import { getFeedbackSubmitError } from "@/lib/feedback";
+import { getFeedbackSubmitError, getSafeFeedbackPageUrl } from "@/lib/feedback";
 
 export default function FeedbackPage() {
   const [message, setMessage] = useState("");
@@ -51,7 +51,7 @@ export default function FeedbackPage() {
         body: JSON.stringify({
           message: message.trim(),
           email: email.trim() ? email.trim() : "",
-          page_url: window.location.href,
+          page_url: getSafeFeedbackPageUrl(window.location.href, window.location.origin),
           website,
           form_started_at: formStartedAt,
         }),
@@ -80,11 +80,11 @@ export default function FeedbackPage() {
           <div className="max-w-2xl">
             <PageEyebrow>Feedback</PageEyebrow>
             <h1 className="mt-5 text-[clamp(2.2rem,6vw,3.6rem)] leading-[0.95] tracking-[-0.06em] text-[#171717]">
-              Wat kunnen we op mobiel beter maken?
+              Help EventsPlanner verbeteren
             </h1>
             <p className="mt-4 text-sm leading-7 text-[#61584d] sm:text-base">
-              Heb je een suggestie of mis je iets? Laat het weten. Dit komt direct bij
-              ons binnen.
+              Heb je een idee of werkt er iets niet goed? Laat het ons weten. Met jouw
+              feedback maken we het ontdekken van uitjes makkelijker.
             </p>
           </div>
 
@@ -94,7 +94,7 @@ export default function FeedbackPage() {
               aria-live="polite"
               className="mt-6 rounded-[1.4rem] border border-[#b7eb8f] bg-[#f6ffed] px-4 py-4 text-sm text-[#335317]"
             >
-              <b>Bedankt!</b> Je feedback is verstuurd. (id: {successId})
+              <b>Bedankt!</b> Je feedback is ontvangen.
             </div>
           ) : null}
 
@@ -112,14 +112,14 @@ export default function FeedbackPage() {
           <form onSubmit={onSubmit} className="mt-8 grid gap-5">
             <AppTextarea
               id="feedback-message"
-              label="Jouw suggestie (verplicht)"
+              label="Jouw feedback (verplicht)"
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               rows={6}
               required
               aria-invalid={messageTooShort || undefined}
               aria-describedby="feedback-message-helper"
-              placeholder="Bijvoorbeeld: ik wil kunnen filteren op binnen of buiten."
+              placeholder="Vertel wat je graag verbeterd zou zien of wat niet goed werkt."
               hint={<>Minimaal 10 tekens.{messageTooShort ? " Je zit er nog onder." : ""}</>}
               showRequiredIndicator={false}
               labelClassName="text-[#171717]"
@@ -129,7 +129,7 @@ export default function FeedbackPage() {
 
             <AppInput
               id="feedback-email"
-              label="Email (optioneel)"
+              label="E-mailadres (optioneel)"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="jij@voorbeeld.nl"
@@ -160,7 +160,7 @@ export default function FeedbackPage() {
             </button>
 
             <div className="text-xs text-[#6e6458]">
-              Na versturen kun je het terugzien in Django Admin, onder Feedbacks.
+              Na het versturen gebruiken we je feedback om EventsPlanner te verbeteren.
             </div>
           </form>
         </section>

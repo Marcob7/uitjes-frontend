@@ -25,3 +25,23 @@ export function getFeedbackSubmitError(status: number): string {
 
   return "Je feedback kon niet worden verstuurd. Probeer het opnieuw.";
 }
+
+export function getSafeFeedbackPageUrl(source: string, siteOrigin: string): string {
+  const fallback = `${siteOrigin}/feedback`;
+
+  try {
+    const url = new URL(source);
+    if (url.origin !== siteOrigin || !/^https?:$/.test(url.protocol)) {
+      return fallback;
+    }
+
+    const path = url.pathname;
+    if (!path.startsWith("/") || /%(?:2f|5c|3f|23)/i.test(path)) {
+      return fallback;
+    }
+
+    return `${siteOrigin}${path}`;
+  } catch {
+    return fallback;
+  }
+}

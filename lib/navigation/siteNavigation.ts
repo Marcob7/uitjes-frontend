@@ -81,3 +81,10 @@ export const footerSecondaryNavigationItems = [
 export const searchNavigationItem = siteNavigationItemsById.search;
 export const savedNavigationItem = siteNavigationItemsById.saved;
 export const loginNavigationItem = siteNavigationItemsById.login;
+
+/** Resolve duplicate destinations to the first item, so only one link is current. */
+export function getCurrentNavigationItemId(pathname: string) {
+  return mainNavigationItems.find((item) =>
+    item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`),
+  )?.id;
+}
