@@ -1,3 +1,4 @@
+import { normalizeRating, normalizeRatingMaximum, reviewUrl } from "@/lib/reviewData";
 import { getCityConfig } from "@/lib/cityConfig";
 import { resolveActivityImage } from "@/lib/activityImages";
 import {
@@ -288,25 +289,6 @@ function formatStatus(event: BackendEvent) {
   return "Plan dit moment";
 }
 
-function normalizeRatingValue(value: unknown, maxValue: number | null = 5) {
-  if (value == null || value === "") return null;
-
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) return null;
-    return value > 0 && value <= (maxValue ?? 5) ? value : null;
-  }
-
-  if (typeof value !== "string") return null;
-
-  const match = value.trim().match(/\d+(?:[,.]\d+)?/);
-  if (!match) return null;
-
-  const numericValue = Number(match[0].replace(",", "."));
-  if (!Number.isFinite(numericValue)) return null;
-
-  return numericValue > 0 && numericValue <= (maxValue ?? 5) ? numericValue : null;
-}
-
 function normalizeReviewCount(value: unknown) {
   if (value == null || value === "") return null;
 
@@ -404,35 +386,35 @@ export function buildExploreCards(
   }
 
   return sortEventsByHighlightAndStartDate(events).map((event) => {
-    const ratingMax = normalizeRatingValue(
-      event.rating_max,
-      Number.POSITIVE_INFINITY
-    ) ?? 5;
+    const ratingMax = normalizeRatingMaximum(event.rating_max);
 
     return {
       id: event.id,
       eventId: !useMockFallback && Number.isFinite(event.id) && event.id > 0 ? event.id : null,
+      isLive: !useMockFallback,
       title: event.title || "Onbekend event",
       label: event.category_label || (event.is_free ? "Free event" : "Event"),
       time: formatTimeRange(event.start_at, event.end_at),
       location: formatVenue(event.venue, cityLabel),
       image: resolveActivityImage({ image: event.image, id: event.id, slug: event.slug, category: event.category_label, kind: event.kind, title: event.title, tags: event.tags }),
-      imageAlt: event.imageAlt,
+      imageAlt: event.image ? event.imageAlt : "",
       href: appendCityToExploreHref(
-        `/ontdek/${event.slug || slugify(event.title || `event-${event.id}`)}`,
+        `/ontdek/${event.slug || slugify(event.title || `event-${event.id}`)}${!useMockFallback ? "?source=api" : ""}`,
         event.city || citySlug
       ),
       description:
         event.summary ||
         "Een zorgvuldig geselecteerd moment dat goed past in een spontane stadsdag.",
       price: formatPrice(event),
+      isFree: event.is_free,
+      priceMin: event.price_min,
       distance: formatDistance(event),
       status: formatStatus(event),
-      ratingValue: normalizeRatingValue(event.rating_value ?? event.rating, ratingMax),
+      ratingValue: normalizeRating(event.rating_value ?? event.rating, ratingMax),
       reviewCount: normalizeReviewCount(event.review_count),
       ratingSource: event.rating_source ?? null,
       ratingMax,
-      reviewsHref: event.reviews_href?.trim() || null,
+      reviewsHref: reviewUrl(event.rating_url, event.reviews_href),
       priorityScore: event.priority_score ?? null,
       featured: Boolean(event.featured || event.is_featured),
       editorsPick: Boolean(event.editors_pick),
@@ -482,7 +464,7 @@ type PlannerFilterItem = {
   end_at?: string | null;
   startAt?: string | null;
   endAt?: string | null;
-  is_free?: boolean;
+  is_free?: boolean | null;
   is_ongoing?: boolean;
   isOngoing?: boolean;
   tags?: string[];
@@ -819,7 +801,7 @@ function matchesResultFilter(item: PlannerFilterItem, filter: ResultFilterKey) {
 
   switch (filter) {
     case "food_drink":
-      return normalizedKind === "food_drink" || inferVibeMatch(item, "eten-drinken");
+      return normalizedKind ? normalizedKind === "food_drink" : inferVibeMatch(item, "eten-drinken");
     case "outings":
       return normalizedKind === "outings" || normalizedKind !== "food_drink";
     case "free":

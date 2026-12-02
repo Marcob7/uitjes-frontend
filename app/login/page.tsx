@@ -36,7 +36,7 @@ export default function LoginPage() {
       localePathname("/", locale),
     );
     if (destination) router.replace(destination);
-  }, [locale, rawReturnTo, returnTo, router]);
+  }, [locale, rawReturnTo, router]);
 
   return (
     <main className="site-header-content-safe min-h-screen bg-[#f7f5f0] text-neutral-950">

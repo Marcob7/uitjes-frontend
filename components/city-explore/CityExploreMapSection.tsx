@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import ExploreMap from "./ExploreMap";
 import type { BackendEvent, ExploreCard } from "./types";
+import { canShowOnDiscoverMap } from "./mapData";
 
 type CityExploreMapSectionProps = {
   cityLabel: string;
@@ -46,7 +47,7 @@ export default function CityExploreMapSection({
   const map = (
     <ExploreMap
       cityLabel={cityLabel}
-      events={events.map((event) => ({
+      events={events.filter(canShowOnDiscoverMap).map((event) => ({
         id: event.id,
         title: event.title,
         href: event.href,

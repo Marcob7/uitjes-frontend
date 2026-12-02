@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { getApiBase } from "@/lib/config";
 
 type ApiEvent = {
   id: number;
@@ -46,7 +47,7 @@ export default function DemoMapPage() {
         setError(null);
 
         const response = await fetch(
-          "https://uitjes-backend.onrender.com/api/events/?city=apeldoorn",
+          `${getApiBase()}/api/events/?city=apeldoorn`,
           {
             method: "GET",
             cache: "no-store",

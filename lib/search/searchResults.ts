@@ -191,9 +191,9 @@ function scoreFields(fields: {
     score = 580;
   } else if (fieldMatch(fields.slug, terms.related, true)) {
     score = 540;
-  } else if (fieldMatch(fields.description, terms.direct)) {
+  } else if (fieldMatch(fields.description, terms.direct, true)) {
     score = 260;
-  } else if (fieldMatch(fields.description, terms.related)) {
+  } else if (fieldMatch(fields.description, terms.related, true)) {
     score = 220;
   }
 
@@ -296,9 +296,9 @@ function getCityDisplayLabel(value: string) {
 function getCityContentHref(item: CityContentItem) {
   const slug = item.slug ?? normalizeCitySlug(item.title ?? `item-${item.id ?? ""}`);
   const city = normalizeCitySlug(item.city ?? item.cityName ?? "");
-  const cityParam = city ? `?city=${encodeURIComponent(city)}` : "";
+  const cityParam = city ? `&city=${encodeURIComponent(city)}` : "";
 
-  return `/ontdek/${slug}${cityParam}`;
+  return `/ontdek/${encodeURIComponent(slug)}?source=api${cityParam}`;
 }
 
 function mapCityContentResult(
@@ -340,7 +340,7 @@ function mapCityContentResult(
   const price = formatPrice(item);
 
   return {
-    id: `city-content:${item.slug ?? item.id ?? item.title}`,
+    id: `city-content:${item.id ?? item.slug ?? item.title}`,
     title: item.title,
     description:
       item.summary ??
@@ -356,7 +356,7 @@ function mapCityContentResult(
       title: item.title,
       tags: item.tags,
     }),
-    imageAlt: item.imageAlt ?? `${cityLabel} · ${item.title}`,
+    imageAlt: item.imageUrl ? (item.imageAlt ?? `${cityLabel} · ${item.title}`) : "",
     badge: item.category ?? (item.kind === "food_drink" ? "Eten & drinken" : "Uitje"),
     categorySlug: normalizeCitySlug(item.category ?? item.kind ?? "uitje"),
     city: cityLabel,
@@ -364,7 +364,7 @@ function mapCityContentResult(
     location,
     priceLabel: price ?? undefined,
     priceMin: item.priceMin,
-    isFree: item.isFree || item.priceMin === 0,
+    isFree: item.isFree === true || item.priceMin === 0,
     ratingValue: item.ratingValue,
     reviewCount: item.reviewCount,
     reviewsHref: item.reviewsHref,
@@ -439,81 +439,40 @@ function uniqueResults(results: GeneralSearchResult[]) {
   const seen = new Set<string>();
 
   return results.filter((result) => {
-    const key = result.href;
+    const key = result.source === "city-content" ? result.id : result.href;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 }
 
-function classifyCompletedSearch({
-  localMatches,
-  cityContentMatches,
-  cityContentFailed,
-}: {
-  localMatches: GeneralSearchResult[];
-  cityContentMatches: GeneralSearchResult[];
-  cityContentFailed: boolean;
-}): GeneralSearchResultState {
-  const results = uniqueResults([...localMatches, ...cityContentMatches]).sort(sortResults);
-
-  // A failed source must never be translated into "empty". When at least one
-  // independent local match is still usable, expose it as a partial result;
-  // otherwise make the failure retryable.
-  if (cityContentFailed) {
-    return results.length > 0
-      ? { status: "partial", results }
-      : { status: "error" };
-  }
-
-  return results.length > 0
-    ? { status: "success", results }
-    : { status: "empty", results: [] };
-}
-
 export async function getGeneralSearchResults(
-  query: string
+  query: string,
+  mode: "live" | "demo" = "live",
 ): Promise<GeneralSearchResultState> {
   const terms = getSearchTerms(query);
   if (terms.all.length === 0) return { status: "empty", results: [] };
 
-  const dummyMatches = inspirationResults
-    .map((result) => mapInspirationResult(result, terms))
-    .filter((result): result is GeneralSearchResult => Boolean(result));
-  const festivalMatches = festivalDetails
-    .map((festival) => mapFestivalResult(festival, terms))
-    .filter((result): result is GeneralSearchResult => Boolean(result));
-  const localMatches = [...festivalMatches, ...dummyMatches];
-  const citySlug = getSupportedCitySlug(query);
-
-  // City names are not merely free-text candidates: an exact city query has
-  // an authoritative city-content source. This request returns every item in
-  // that city, including records whose title or tags do not repeat the city
-  // name. For all other searches, retain the normal candidate search.
-  const cityContentRequest: Promise<CityContentItem[]> = citySlug
-    ? getCityContentByCity(citySlug, { throwOnError: true })
-    : searchCityContent(query, terms.all, { throwOnError: true });
-  const [cityContentOutcome] = await Promise.allSettled([cityContentRequest]);
-
-  if (cityContentOutcome.status === "rejected") {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn("Search city-content request failed:", cityContentOutcome.reason);
-    }
-
-    return classifyCompletedSearch({
-      localMatches,
-      cityContentMatches: [],
-      cityContentFailed: true,
-    });
+  if (mode === "demo") {
+    const demoMatches = [
+      ...inspirationResults.map((result) => mapInspirationResult(result, terms)),
+      ...festivalDetails.map((festival) => mapFestivalResult(festival, terms)),
+    ].filter((result): result is GeneralSearchResult => Boolean(result));
+    const results = uniqueResults(demoMatches).sort(sortResults);
+    return results.length ? { status: "success", results } : { status: "empty", results: [] };
   }
 
-  const cityContentMatches = cityContentOutcome.value
-    .map((item) => mapCityContentResult(item, terms))
-    .filter((result): result is GeneralSearchResult => Boolean(result));
-
-  return classifyCompletedSearch({
-    localMatches,
-    cityContentMatches,
-    cityContentFailed: false,
-  });
+  try {
+    const citySlug = getSupportedCitySlug(query);
+    const options = { throwOnError: true, timeoutMs: 45_000 };
+    const items = citySlug
+      ? await getCityContentByCity(citySlug, options)
+      : await searchCityContent(query, terms.all, options);
+    const mapped = items.map((item) => mapCityContentResult(item, terms))
+      .filter((result): result is GeneralSearchResult => Boolean(result));
+    const results = uniqueResults(mapped).sort(sortResults);
+    return results.length ? { status: "success", results } : { status: "empty", results: [] };
+  } catch {
+    return { status: "error" };
+  }
 }

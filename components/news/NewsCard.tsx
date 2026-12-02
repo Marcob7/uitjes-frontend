@@ -22,7 +22,7 @@ function ArrowIcon() {
   );
 }
 
-function FallbackVisual({ category }: { category: string }) {
+function FallbackVisual() {
   return (
     <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_22%,rgba(232,242,208,0.9),transparent_27%),radial-gradient(circle_at_18%_85%,rgba(169,214,220,0.42),transparent_34%),linear-gradient(135deg,#e8efe9,#d9e8dd)]">
       <div className="absolute inset-x-5 bottom-5 flex items-end justify-between">
@@ -57,7 +57,7 @@ export default function NewsCard({ article, compact = false }: NewsCardProps) {
                 className="object-cover transition duration-500 group-hover:scale-[1.035]"
               />
             ) : (
-              <FallbackVisual category={article.category} />
+              <FallbackVisual />
             )}
           </div>
         ) : null}

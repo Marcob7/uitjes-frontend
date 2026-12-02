@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import CompactResultCardFrame from "@/components/ui/CompactResultCardFrame";
+import { safeReviewUrl } from "@/lib/reviewData";
 import { localeToIntl } from "@/lib/i18n/config";
 
 type ResultCardProps = {
@@ -67,6 +68,7 @@ export default function ResultCard({
 }: ResultCardProps) {
   const { locale, t } = useLocale();
   const reviewSummary = formatReviewSummary(rating, reviewCount, locale, t);
+  const safeReviewsHref = safeReviewUrl(reviewsHref);
   const primaryMetadata = [category, location].filter(Boolean).join(" · ");
   const secondaryMetadata = [date, price].filter(Boolean).join(" · ");
   const resolvedViewLabel = viewLabel ?? t("search.view");
@@ -107,9 +109,9 @@ export default function ResultCard({
               <div className="mt-2 flex min-w-0 items-center gap-1.5 text-sm leading-5 text-[#526159]">
                 <span className="shrink-0 font-semibold text-[#3C4C43]"><span className="text-[#B7791F]" aria-hidden="true">★</span> {reviewSummary.value}</span>
                 <span aria-hidden="true" className="text-[#9AA69E]">·</span>
-                {reviewsHref ? (
+                {safeReviewsHref ? (
                   <Link
-                    href={reviewsHref}
+                    href={safeReviewsHref}
                     onFocus={onSelect}
                     aria-label={reviewsAriaLabel ?? reviewSummary.reviews}
                     className="truncate underline decoration-[#B8C3BA] underline-offset-4 transition hover:text-[#1D5A46] hover:decoration-[#1D5A46] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005FCC]"

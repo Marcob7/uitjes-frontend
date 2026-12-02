@@ -1,5 +1,7 @@
 "use client";
 
+import { searchResultsAreCurrent } from "@/lib/search/currentQuery";
+
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -36,6 +38,7 @@ type SearchResultsExperienceProps = {
   results: GeneralSearchResult[];
   error?: boolean;
   partial?: boolean;
+  demo?: boolean;
 };
 
 function getCityLabel(citySlug: string, results: GeneralSearchResult[]) {
@@ -137,11 +140,12 @@ function FilterOption({
   );
 }
 
-export default function SearchResultsExperience({ query, results, error = false, partial = false }: SearchResultsExperienceProps) {
+export default function SearchResultsExperience({ query, results, error = false, partial = false, demo = false }: SearchResultsExperienceProps) {
   const { locale, t } = useLocale();
   const [sheetOpen, setSheetOpen] = useState(false);
   const {
     activeQuery,
+    activeDemo,
     filterSignature,
     filters,
     isPending,
@@ -155,7 +159,7 @@ export default function SearchResultsExperience({ query, results, error = false,
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const filterSheetRef = useRef<HTMLDivElement>(null);
-  const resultsMatchActiveQuery = activeQuery === query;
+  const resultsMatchActiveQuery = searchResultsAreCurrent(activeQuery, query, activeDemo, demo);
   const categoryOptions = SEARCH_CATEGORY_FILTER_OPTIONS.map((option) => ({
     ...option,
     label: t(option.labelKey),
@@ -215,7 +219,7 @@ export default function SearchResultsExperience({ query, results, error = false,
 
   useEffect(() => {
     if (!sheetOpen) setDraftFilters(filters);
-  }, [filterSignature, sheetOpen]);
+  }, [filters, sheetOpen]);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -281,6 +285,10 @@ export default function SearchResultsExperience({ query, results, error = false,
   function applyDraftFilters() {
     updateUrl(draftFilters);
     setSheetOpen(false);
+  }
+
+  if (!resultsMatchActiveQuery) {
+    return <section role="status" aria-live="polite" className="mx-auto max-w-[1214px] px-4 py-8 text-sm text-[#68746d]">{t("search.pending")}</section>;
   }
 
   if (error) {

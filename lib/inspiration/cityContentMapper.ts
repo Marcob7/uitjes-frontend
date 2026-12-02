@@ -82,13 +82,12 @@ function getCityContentCategories(item: CityContentItem): InspirationCategorySlu
   const text = getSearchableText(item);
   const categories = new Set<InspirationCategorySlug>();
 
-  if (isTodayDate(item.startAt) || includesAny(text, ["vandaag", "nu", "doorlopend"])) {
+  if (isTodayDate(item.startAt)) {
     categories.add("vandaag");
   }
 
   if (
-    isWeekendDate(item.startAt) ||
-    includesAny(text, ["weekend", "zaterdag", "zondag"])
+    isWeekendDate(item.startAt)
   ) {
     categories.add("weekend");
   }
@@ -109,11 +108,11 @@ function getCityContentCategories(item: CityContentItem): InspirationCategorySlu
     categories.add("eten-drinken");
   }
 
-  if (includesAny(text, ["kind", "kids", "gezin", "familie", "speel", "workshop"])) {
+  if (item.tags.some((tag) => ["kinderen", "kindvriendelijk", "gezin", "familie"].includes(normalizeText(tag)))) {
     categories.add("met-kinderen");
   }
 
-  if (item.isFree || item.priceMin === 0 || includesAny(text, ["gratis", "vrij entree"])) {
+  if (item.isFree === true || item.priceMin === 0) {
     categories.add("gratis");
   }
 
@@ -152,15 +151,11 @@ function getCityContentCategories(item: CityContentItem): InspirationCategorySlu
     categories.add("romantisch");
   }
 
-  if (categories.size === 0) {
-    categories.add(item.kind === "food_drink" ? "eten-drinken" : "vandaag");
-  }
-
   return [...categories];
 }
 
 function getPrimaryCategory(categories: InspirationCategorySlug[]) {
-  return categories[0] ?? "vandaag";
+  return categories[0] ?? "overig";
 }
 
 function formatPrice(item: CityContentItem) {
@@ -178,11 +173,10 @@ function formatPrice(item: CityContentItem) {
 }
 
 function getCityContentHref(item: CityContentItem) {
-  const slug = item.slug ?? normalizeCitySlug(item.title ?? `city-content-${item.id ?? ""}`);
+  if (!item.slug && item.id != null) return `/events/${item.id}`;
+  const slug = item.slug ?? normalizeCitySlug(item.title ?? "");
   const city = getCitySlug(item);
-  const cityParam = city ? `?city=${encodeURIComponent(city)}` : "";
-
-  return `/ontdek/${slug}${cityParam}`;
+  return `/ontdek/${encodeURIComponent(slug)}?source=api${city ? `&city=${encodeURIComponent(city)}` : ""}`;
 }
 
 function getBadge(item: CityContentItem, primaryCategory: InspirationCategorySlug) {
@@ -259,8 +253,8 @@ export function mapCityContentToInspirationResults(items: CityContentItem[]) {
     .filter((result): result is InspirationResult => Boolean(result));
 }
 
-export function getInspirationFlowResults(cityContentItems: CityContentItem[] = []) {
+export function getInspirationFlowResults(cityContentItems: CityContentItem[] = [], useLocalFallback = true) {
   const mappedResults = mapCityContentToInspirationResults(cityContentItems);
 
-  return mappedResults.length > 0 ? mappedResults : inspirationResults;
+  return mappedResults.length > 0 || !useLocalFallback ? mappedResults : inspirationResults;
 }

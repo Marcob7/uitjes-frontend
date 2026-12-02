@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { getApiBase } from "@/lib/config";
 import { getSafeFeedbackPageUrl } from "@/lib/feedback";
 
 export default function FeedbackTestPage() {
@@ -12,7 +13,7 @@ export default function FeedbackTestPage() {
     setStatus("Versturen...");
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/feedback/`, {
+      const res = await fetch(`${getApiBase()}/api/feedback/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -32,8 +33,8 @@ export default function FeedbackTestPage() {
 
       const data = await res.json();
       setStatus(`Gelukt! Feedback id: ${data.id}`);
-    } catch (err: any) {
-      setStatus(`Netwerkfout: ${err.message}`);
+    } catch (err: unknown) {
+      setStatus(`Netwerkfout: ${err instanceof Error ? err.message : "Onbekende fout"}`);
     }
   }
 

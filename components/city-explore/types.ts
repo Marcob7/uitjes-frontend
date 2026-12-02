@@ -20,7 +20,7 @@ export type BackendEvent = {
   end_at: string | null;
   date_text: string | null;
   is_ongoing: boolean;
-  is_free: boolean;
+  is_free: boolean | null;
   price_min: number | null;
   price_note?: string | null;
   source_url: string | null;
@@ -33,6 +33,7 @@ export type BackendEvent = {
   review_count?: number | string | null;
   rating_source?: string | null;
   rating_max?: number | string | null;
+  rating_url?: string | null;
   reviews_href?: string | null;
   image?: string | null;
   imageAlt?: string | null;
@@ -60,6 +61,7 @@ export type CityExploreViewProps = {
 export type ExploreCard = {
   id: number;
   eventId?: number | null;
+  isLive?: boolean;
   title: string;
   label: string;
   time: string;
@@ -69,6 +71,8 @@ export type ExploreCard = {
   href: string;
   description?: string;
   price?: string;
+  isFree?: boolean | null;
+  priceMin?: number | null;
   distance?: string;
   status?: string;
   ratingValue?: number | null;

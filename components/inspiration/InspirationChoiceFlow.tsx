@@ -11,7 +11,7 @@ import {
 } from "@/components/city-explore/FullscreenChoiceFlow";
 import type { ExploreCard, ResultFilterKey } from "@/components/city-explore/types";
 import { filterCardsByResultFilters } from "@/components/city-explore/utils";
-import { getCityContentByCity, type CityContentItem } from "@/lib/api/cityContent";
+import { CityContentTimeoutError, getCityContentByCity, type CityContentItem } from "@/lib/api/cityContent";
 import { CITY_CONTENT_CITY_SLUGS, isCityContentCity } from "@/lib/cityContentCities";
 import { findCity, normalizeCitySlug } from "@/lib/cityConfig";
 import {
@@ -20,6 +20,7 @@ import {
   type InspirationCategorySlug,
   type InspirationResult,
 } from "@/lib/dummy/inspirationResults";
+import { getLiveInspirationResults } from "@/lib/inspiration/live";
 import { getInspirationFlowResults } from "@/lib/inspiration/cityContentMapper";
 import { getInspirationDetailHref } from "@/lib/inspiration/href";
 import { useLocale } from "@/components/i18n/LocaleProvider";
@@ -252,7 +253,7 @@ function getFilteredResults({
 }) {
   if (!selectedCity) return [];
 
-  return getInspirationFlowResults(cityContentItems)
+  return getInspirationFlowResults(cityContentItems, !isCityContentCity(selectedCity))
     .filter((result) => result.citySlug === selectedCity)
     .filter((result) => matchesAudience(result, selectedAudience))
     .filter((result) => matchesMoment(result, selectedMoment))
@@ -260,9 +261,10 @@ function getFilteredResults({
     .sort((a, b) => a.title.localeCompare(b.title, "nl"));
 }
 
-function toExploreCard(result: InspirationResult, index: number): ExploreCard {
+function toExploreCard(result: InspirationResult, index: number, isLive: boolean): ExploreCard {
   return {
     id: index + 1,
+    isLive,
     title: result.title,
     label: result.categoryLabel,
     time: result.openingHours,
@@ -318,6 +320,8 @@ export function InspirationChoiceFlow({
   const [isFlowOpen, setIsFlowOpen] = useState(true);
   const [cityContentItems, setCityContentItems] = useState<CityContentItem[]>([]);
   const [isLoadingCity, setIsLoadingCity] = useState(false);
+  const [cityContentError, setCityContentError] = useState<"timeout" | "network" | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [resultFilters, setResultFilters] = useState<ResultFilterKey[]>([]);
 
@@ -332,14 +336,16 @@ export function InspirationChoiceFlow({
   }, [cityInput]);
 
   const filteredResults = useMemo(
-    () => getFilteredResults({ selectedCity, selectedAudience, selectedMoment, selectedVibe, cityContentItems }),
-    [cityContentItems, selectedAudience, selectedCity, selectedMoment, selectedVibe]
+    () => isCityContentCity(selectedCity)
+      ? getLiveInspirationResults(cityContentItems, selectedCity, { audience: selectedAudience, moment: selectedMoment, vibe: selectedVibe }, resultFilters)
+      : getFilteredResults({ selectedCity, selectedAudience, selectedMoment, selectedVibe, cityContentItems }),
+    [cityContentItems, selectedAudience, selectedCity, selectedMoment, selectedVibe, resultFilters]
   );
-  const previewCards = useMemo(() => filteredResults.slice(0, 6).map(toExploreCard), [filteredResults]);
-  const fullCards = useMemo(() => filteredResults.map(toExploreCard), [filteredResults]);
+  const previewCards = useMemo(() => filteredResults.slice(0, 6).map((result, index) => toExploreCard(result, index, isCityContentCity(selectedCity))), [filteredResults, selectedCity]);
+  const fullCards = useMemo(() => filteredResults.map((result, index) => toExploreCard(result, index, isCityContentCity(selectedCity))), [filteredResults, selectedCity]);
   const filteredCards = useMemo(
-    () => filterCardsByResultFilters(fullCards, resultFilters),
-    [fullCards, resultFilters]
+    () => isCityContentCity(selectedCity) ? fullCards : filterCardsByResultFilters(fullCards, resultFilters),
+    [fullCards, resultFilters, selectedCity]
   );
   const selectedCityLabel = supportedInspirationCities.find((city) => city.value === selectedCity)?.label ?? selectedCity;
   const totalPreviewCount = Math.min(filteredResults.length, 6);
@@ -380,6 +386,7 @@ export function InspirationChoiceFlow({
   }, [selectedCity, urlCity]);
 
   useEffect(() => {
+    setCityContentError(null);
     if (!isCityContentCity(selectedCity)) {
       setCityContentItems([]);
       setIsLoadingCity(false);
@@ -387,22 +394,23 @@ export function InspirationChoiceFlow({
     }
 
     let isCancelled = false;
+    const controller = new AbortController();
     setCityContentItems([]);
     setIsLoadingCity(true);
 
-    getCityContentByCity(selectedCity)
+    getCityContentByCity(selectedCity, { throwOnError: true, signal: controller.signal, timeoutMs: 45_000 })
       .then((items) => {
         if (!isCancelled) setCityContentItems(items);
       })
-      .catch(() => {
-        if (!isCancelled) setCityContentItems([]);
+      .catch((error: unknown) => {
+        if (!isCancelled) { setCityContentItems([]); setCityContentError(error instanceof CityContentTimeoutError ? "timeout" : "network"); }
       })
       .finally(() => {
         if (!isCancelled) setIsLoadingCity(false);
       });
 
-    return () => { isCancelled = true; };
-  }, [selectedCity]);
+    return () => { isCancelled = true; controller.abort(); };
+  }, [selectedCity, retryCount]);
 
   function updateCityUrl(city?: string) {
     pendingCityUrl.current = city;
@@ -562,7 +570,9 @@ export function InspirationChoiceFlow({
 
   return (
     <main className="min-h-screen bg-[#F6F5F0] pb-16 pt-32 text-[#29342F] lg:pt-48">
-      <div aria-hidden={isFlowOpen} className={isFlowOpen ? "invisible" : undefined}>
+      {selectedCity && !isFlowOpen && !cityContentError ? <p role="status" className="mx-auto max-w-[1214px] px-4 text-sm">{isCityContentCity(selectedCity) ? "Niet alle voorkeuren zijn te controleren met de beschikbare gegevens." : "Demogegevens"}</p> : null}
+      {cityContentError && !isFlowOpen ? <div role="alert" className="mx-auto max-w-[1214px] px-4 py-4"><p>{cityContentError === "timeout" ? "De gegevensbron reageert te langzaam." : "De gegevensbron is tijdelijk niet bereikbaar."}</p><button type="button" className="underline" onClick={() => setRetryCount((count) => count + 1)}>Opnieuw proberen</button></div> : null}
+      <div aria-hidden={isFlowOpen || Boolean(cityContentError)} className={isFlowOpen || cityContentError ? "hidden" : undefined}>
         <CityExploreResultsSection
           cityLabel={selectedCityLabel ?? "Nederland"}
           filteredCards={filteredCards}
@@ -608,6 +618,9 @@ export function InspirationChoiceFlow({
                   previewCards={previewCards}
                   totalPreviewCount={totalPreviewCount}
                   isLoading={isLoadingCity}
+                  error={cityContentError}
+                  isDemo={Boolean(selectedCity && !isCityContentCity(selectedCity))}
+                  onRetry={() => setRetryCount((count) => count + 1)}
                   onEditChoices={() => setCurrentStep(1)}
                 />
               );

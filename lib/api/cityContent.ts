@@ -1,8 +1,7 @@
 import { getApiBase } from "@/lib/config";
+import { normalizeRating, normalizeRatingMaximum, reviewUrl } from "@/lib/reviewData";
 
-// City-content API helpers. These functions are intentionally not wired into
-// pages yet; callers can pass `{ fallback: existingDummyItems }` to keep the UI
-// usable when the backend is offline or still warming up.
+// Shared city-content API helpers for lists, searches and details.
 export type CityContentType = "outings" | "food_drink" | string;
 
 export type CityContentParams = {
@@ -44,7 +43,7 @@ export type CityContentItem = {
   priceMin: number | null;
   priceMax: number | null;
   priceNote: string | null;
-  isFree: boolean;
+  isFree: boolean | null;
   startAt: string | null;
   endAt: string | null;
   dateText: string | null;
@@ -76,6 +75,7 @@ type BackendCityContentItem = {
   review_count?: unknown;
   rating_source?: unknown;
   rating_max?: unknown;
+  rating_url?: unknown;
   reviews_href?: unknown;
   featured?: unknown;
   is_featured?: unknown;
@@ -122,6 +122,8 @@ type CityContentApiPayload = CityContentApiResponse | BackendCityContentItem[];
 type CityContentFetchOptions = {
   fallback?: CityContentItem[];
   throwOnError?: boolean;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 };
 
 const DEFAULT_LIMIT = 100;
@@ -130,7 +132,7 @@ const SEARCH_LIMIT = 24;
 // Keep the complete city-content lookup comfortably below the UI timeout.
 const CITY_CONTENT_REQUEST_TIMEOUT_MS = 10_000;
 
-class CityContentTimeoutError extends Error {
+export class CityContentTimeoutError extends Error {
   constructor() {
     super("De city-content aanvraag duurde te lang.");
     this.name = "CityContentTimeoutError";
@@ -153,32 +155,10 @@ function normalizeString(value: unknown): string | null {
 }
 
 function normalizeNumber(value: unknown): number | null {
-  if (value == null || value === "") return null;
+  if (value == null || (typeof value !== "number" && typeof value !== "string") || (typeof value === "string" && !value.trim())) return null;
 
   const numericValue = typeof value === "number" ? value : Number(value);
   return Number.isFinite(numericValue) ? numericValue : null;
-}
-
-function normalizeRatingNumber(value: unknown, maxValue: number | null = 5): number | null {
-  if (value == null || value === "") return null;
-
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) return null;
-    return value > 0 && value <= (maxValue ?? 5) ? value : null;
-  }
-
-  if (typeof value !== "string") return null;
-
-  const cleaned = value.trim();
-  if (!cleaned) return null;
-
-  const match = cleaned.match(/\d+(?:[,.]\d+)?/);
-  if (!match) return null;
-
-  const numericValue = Number(match[0].replace(",", "."));
-  if (!Number.isFinite(numericValue)) return null;
-
-  return numericValue > 0 && numericValue <= (maxValue ?? 5) ? numericValue : null;
 }
 
 function normalizeReviewCount(value: unknown): number | null {
@@ -207,6 +187,17 @@ function normalizeBoolean(value: unknown): boolean {
   return false;
 }
 
+function normalizeOptionalBoolean(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (value === 1 || value === 0) return value === 1;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["1", "true", "yes", "ja"].includes(normalized)) return true;
+    if (["0", "false", "no", "nee"].includes(normalized)) return false;
+  }
+  return null;
+}
+
 function normalizeTags(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
@@ -224,7 +215,7 @@ function normalizeTags(value: unknown): string[] {
 export function normalizeCityContentItem(
   item: BackendCityContentItem
 ): CityContentItem {
-  const ratingMax = normalizeRatingNumber(item.rating_max, Number.POSITIVE_INFINITY) ?? 5;
+  const ratingMax = normalizeRatingMaximum(item.rating_max);
 
   return {
     id: normalizeNumber(item.id),
@@ -239,11 +230,11 @@ export function normalizeCityContentItem(
     imageUrl: normalizeString(item.image_url),
     imageAlt: normalizeString(item.image_alt),
     priorityScore: normalizeNumber(item.priority_score),
-    ratingValue: normalizeRatingNumber(item.rating_value, ratingMax),
+    ratingValue: normalizeRating(item.rating_value, ratingMax),
     reviewCount: normalizeReviewCount(item.review_count),
     ratingSource: normalizeString(item.rating_source),
     ratingMax,
-    reviewsHref: normalizeString(item.reviews_href),
+    reviewsHref: reviewUrl(item.rating_url, item.reviews_href),
     featured: normalizeBoolean(item.featured) || normalizeBoolean(item.is_featured),
     editorsPick: normalizeBoolean(item.editors_pick),
     hiddenGem: normalizeBoolean(item.hidden_gem) || normalizeBoolean(item.is_hidden_gem),
@@ -256,7 +247,7 @@ export function normalizeCityContentItem(
     priceMin: normalizeNumber(item.price_min),
     priceMax: normalizeNumber(item.price_max),
     priceNote: normalizeString(item.price_note),
-    isFree: normalizeBoolean(item.is_free),
+    isFree: normalizeOptionalBoolean(item.is_free),
     startAt: normalizeString(item.start_at),
     endAt: normalizeString(item.end_at),
     dateText: normalizeString(item.date_text),
@@ -302,34 +293,9 @@ function getCityContentRequestUrls(params: CityContentParams = {}) {
     return [path.replace("/api/city-content/?", "/api/city-content?")];
   }
 
-  const urls = [primaryUrl];
-
-  if (
-    process.env.NODE_ENV !== "production" &&
-    !primaryUrl.startsWith("http://127.0.0.1:8000") &&
-    !primaryUrl.startsWith("http://localhost:8000")
-  ) {
-    urls.push(`http://127.0.0.1:8000${path}`);
-  }
-
-  return urls;
+  return [primaryUrl];
 }
 
-function getEventBySlugRequestUrls(slug: string) {
-  const path = `/api/events/by-slug/${encodeURIComponent(slug)}/`;
-  const primaryUrl = `${getApiBase()}${path}`;
-  const urls = [primaryUrl];
-
-  if (
-    process.env.NODE_ENV !== "production" &&
-    !primaryUrl.startsWith("http://127.0.0.1:8000") &&
-    !primaryUrl.startsWith("http://localhost:8000")
-  ) {
-    urls.push(`http://127.0.0.1:8000${path}`);
-  }
-
-  return urls;
-}
 
 function logCityContentError(error: unknown) {
   if (process.env.NODE_ENV !== "production") {
@@ -352,40 +318,32 @@ function normalizeCityContentResponse(payload: unknown): CityContentApiResponse 
 
 async function fetchCityContentPage(
   params: CityContentParams = {},
-  timeoutMs = CITY_CONTENT_REQUEST_TIMEOUT_MS,
+  options: CityContentFetchOptions = {},
 ): Promise<CityContentApiResponse> {
-  let lastError: unknown = null;
-  const deadline = Date.now() + timeoutMs;
+  const url = getCityContentRequestUrls(params)[0];
+  const controller = new AbortController();
+  let timedOut = false;
+  const cancel = () => controller.abort();
+  if (options.signal?.aborted) throw new DOMException("Aanvraag geannuleerd", "AbortError");
+  options.signal?.addEventListener("abort", cancel, { once: true });
+  const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, options.timeoutMs ?? (typeof window === "undefined" ? CITY_CONTENT_REQUEST_TIMEOUT_MS : 45_000));
 
-  for (const url of getCityContentRequestUrls(params)) {
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) throw new CityContentTimeoutError();
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), remainingMs);
-
-    try {
-      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
-      const payload = (await response.json().catch(() => null)) as CityContentApiPayload | null;
-
-      if (!response.ok) {
-        throw new Error(`GET ${url} failed: ${response.status}`);
-      }
-
-      const cityContentResponse = normalizeCityContentResponse(payload);
-      if (!cityContentResponse) {
-        throw new Error(`GET ${url} returned an invalid city-content response`);
-      }
-
-      return cityContentResponse;
-    } catch (error) {
-      lastError = controller.signal.aborted ? new CityContentTimeoutError() : error;
-    } finally {
-      clearTimeout(timeoutId);
-    }
+  try {
+    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    if (response.status === 504) throw new CityContentTimeoutError();
+    if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
+    const payload = (await response.json()) as CityContentApiPayload;
+    const normalized = normalizeCityContentResponse(payload);
+    if (!normalized) throw new Error(`GET ${url} returned an invalid city-content response`);
+    return normalized;
+  } catch (error) {
+    if (timedOut) throw new CityContentTimeoutError();
+    if (options.signal?.aborted) throw new DOMException("Aanvraag geannuleerd", "AbortError");
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    options.signal?.removeEventListener("abort", cancel);
   }
-
-  throw lastError ?? new Error("GET /api/city-content/ failed");
 }
 
 // Public helper for list/cards. Pass `fallback` when a caller wants to keep
@@ -395,7 +353,7 @@ export async function getCityContent(
   options: CityContentFetchOptions = {}
 ): Promise<CityContentItem[]> {
   try {
-    const payload = await fetchCityContentPage(params);
+    const payload = await fetchCityContentPage(params, options);
     return payload.results.map(normalizeCityContentItem);
   } catch (error) {
     logCityContentError(error);
@@ -414,7 +372,7 @@ async function getAllCityContent(
 
   try {
     for (;;) {
-      const payload = await fetchCityContentPage({ ...params, limit, offset });
+      const payload = await fetchCityContentPage({ ...params, limit, offset }, options);
       items.push(...payload.results.map(normalizeCityContentItem));
 
       if (!payload.has_more || payload.next_offset == null) {
@@ -437,37 +395,33 @@ export async function getCityContentByCity(
   return getAllCityContent({ city }, options);
 }
 
-export async function getCityContentBySlug(slug: string) {
-  let lastError: unknown = null;
-  let foundNotFound = false;
-
-  for (const url of getEventBySlugRequestUrls(slug)) {
-    try {
-      const response = await fetch(url, { cache: "no-store" });
-      const payload = (await response.json().catch(() => null)) as
-        | BackendCityContentItem
-        | null;
-
-      if (response.status === 404) {
-        foundNotFound = true;
-        continue;
-      }
-
-      if (!response.ok) {
-        throw new Error(`GET ${url} failed: ${response.status}`);
-      }
-
-      return payload ? normalizeCityContentItem(payload) : null;
-    } catch (error) {
-      lastError = error;
-    }
+async function getEventDetail(path: string, timeoutMs = 45_000): Promise<CityContentItem | null> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+  try {
+    const response = await fetch(`${getApiBase()}${path}`, { cache: "no-store", signal: controller.signal });
+    if (response.status === 404) return null;
+    if (response.status === 504) throw new CityContentTimeoutError();
+    if (!response.ok) throw new Error(`GET ${path} failed: ${response.status}`);
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Invalid event detail response");
+    return normalizeCityContentItem(payload as BackendCityContentItem);
+  } catch (error) {
+    if (timedOut) throw new CityContentTimeoutError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  if (lastError || !foundNotFound) {
-    logCityContentError(lastError ?? new Error(`GET /api/events/by-slug/${slug}/ failed`));
-  }
+export function getCityContentBySlug(slug: string, timeoutMs?: number) {
+  return getEventDetail(`/api/events/by-slug/${encodeURIComponent(slug)}/`, timeoutMs);
+}
 
-  return null;
+export function getCityContentById(id: string, timeoutMs?: number) {
+  if (!/^[1-9]\d*$/.test(id)) return Promise.resolve(null);
+  return getEventDetail(`/api/events/${id}/`, timeoutMs);
 }
 
 export async function getCityOutings(
@@ -492,5 +446,5 @@ export async function searchCityContent(
   const trimmedQuery = query.trim();
   if (!trimmedQuery) return [];
 
-  return getCityContent({ query: trimmedQuery, terms, limit: SEARCH_LIMIT }, options);
+  return getAllCityContent({ query: trimmedQuery, terms, limit: SEARCH_LIMIT }, options);
 }

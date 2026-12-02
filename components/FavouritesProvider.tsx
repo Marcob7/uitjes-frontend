@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -39,19 +40,20 @@ const FavoritesContext = createContext<FavoritesContextValue | null>(null);
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
+  const { status, user, logout } = auth;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const refreshInFlight = useRef(false);
   const refreshVersion = useRef(0);
 
-  async function refresh() {
-    if (auth.status === "checking") {
+  const refresh = useCallback(async () => {
+    if (status === "checking") {
       setLoading(true);
       return;
     }
 
-    if (!auth.user) {
+    if (!user) {
       refreshVersion.current += 1;
       setFavorites([]);
       setError(false);
@@ -72,7 +74,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       if (requestVersion !== refreshVersion.current) return;
 
       if (result.status === "unauthorized") {
-        auth.logout();
+        logout();
         return;
       }
 
@@ -89,11 +91,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     }
-  }
+  }, [status, user, logout]);
 
   useEffect(() => {
     refresh();
-  }, [auth.status, auth.user]);
+  }, [refresh]);
 
   const favoriteIds = useMemo(
     () => new Set(favorites.map((favorite) => favorite.event_id)),
@@ -146,7 +148,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       },
       refresh,
     };
-  }, [auth.user, error, favoriteIds, favorites, loading]);
+  }, [auth.user, error, favoriteIds, favorites, loading, refresh]);
 
   return (
     <FavoritesContext.Provider value={value}>

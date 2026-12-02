@@ -10,6 +10,7 @@ import { resolveActivityImage } from "@/lib/activityImages";
 
 export type ExploreDetailItem = {
   eventId?: number | null;
+  isApi?: boolean;
   slug: string;
   title: string;
   city: string;
@@ -63,7 +64,7 @@ export type ExploreDetailItem = {
   }>;
 };
 
-function formatPrice(price: number | null, isFree?: boolean) {
+function formatPrice(price: number | null, isFree?: boolean | null) {
   if (isFree || price === 0) {
     return "Gratis";
   }
@@ -192,6 +193,7 @@ export function mapCityContentToExploreDetail(
 
   return {
     eventId: item.id,
+    isApi: true,
     slug: item.slug || slug,
     title,
     citySlug,
@@ -201,7 +203,7 @@ export function mapCityContentToExploreDetail(
     status: isFoodDrink ? "ETEN & DRINKEN" : item.status?.toUpperCase() || "PLAN DIT MOMENT",
     subtitle: [category, item.venue || city, dateLabel, pricing].filter(Boolean).join(" | "),
     heroImage: image,
-    heroImageAlt: item.imageAlt || title,
+    heroImageAlt: item.imageUrl ? item.imageAlt || title : "",
     latitude: item.latitude,
     longitude: item.longitude,
     ratingValue: item.ratingValue,
@@ -209,12 +211,7 @@ export function mapCityContentToExploreDetail(
     ratingSource: item.ratingSource,
     ratingMax: item.ratingMax,
     gallery: [image, image, image, image],
-    reasons: [
-      "Geselecteerd uit de actuele city-content data",
-      item.venue ? `Locatie: ${item.venue}` : "Past bij een route door de stad",
-      dateLabel ? `Moment: ${dateLabel}` : "Flexibel te plannen",
-      "Beschikbaar zonder extra planning in deze ontdekflow",
-    ],
+    reasons: [],
     aboutTitle: "Over deze plek",
     aboutText,
     description: item.summary && item.summary !== aboutText ? item.summary : undefined,

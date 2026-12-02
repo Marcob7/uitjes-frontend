@@ -24,7 +24,6 @@ import { JaarkalenderFilterDialog } from "./JaarkalenderFilterDialog";
 import {
   getJaarkalenderCategory,
   jaarkalenderCategoryDefinitions,
-  type JaarkalenderCategoryKey,
 } from "./data";
 import {
   buildMonthCalendarCells,

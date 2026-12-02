@@ -96,7 +96,8 @@ function getSelectedId(searchParams: SearchParams) {
 /** Reads every URL-owned part of the discover experience in one place. */
 export function getDiscoverUrlState(
   searchParams: SearchParams,
-  city: string
+  city: string,
+  startWithResults = false
 ): DiscoverUrlState {
   return {
     city,
@@ -104,7 +105,7 @@ export function getDiscoverUrlState(
     resultFilters: getResultFilters(searchParams),
     // A city by itself intentionally opens the introduction. This explicit
     // marker distinguishes it from a user who deliberately chose all results.
-    isResultsOpen: searchParams.get("results") === "1",
+    isResultsOpen: searchParams.get("results") === "1" || (startWithResults && !searchParams.get("results") && !searchParams.get("planner") && !searchParams.get("companion")),
     view: searchParams.get("view") === "map" ? "map" : "list",
     selectedId: getSelectedId(searchParams),
   };

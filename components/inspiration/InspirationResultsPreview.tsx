@@ -10,6 +10,9 @@ type InspirationResultsPreviewProps = {
   previewCards: ExploreCard[];
   totalPreviewCount: number;
   isLoading: boolean;
+  error: "timeout" | "network" | null;
+  isDemo: boolean;
+  onRetry: () => void;
   onEditChoices: () => void;
 };
 
@@ -19,10 +22,13 @@ export default function InspirationResultsPreview({
   previewCards,
   totalPreviewCount,
   isLoading,
+  error,
+  isDemo,
+  onRetry,
   onEditChoices,
 }: InspirationResultsPreviewProps) {
   const { t } = useLocale();
-  const description = isLoading
+  const description = error ? "Gegevens tijdelijk niet beschikbaar" : isLoading
     ? t("inspiration.loadingResults")
     : totalPreviewCount === 1
       ? t("inspiration.ideaInCity", { city: cityLabel })
@@ -30,7 +36,8 @@ export default function InspirationResultsPreview({
 
   return (
     <FullscreenChoiceResults description={description}>
-      {isLoading ? (
+      {isDemo ? <p role="status" className="mt-3 text-sm">Demogegevens</p> : !error && !isLoading && previewCards.length ? <p className="mt-3 text-sm">Niet alle voorkeuren zijn te controleren met de beschikbare gegevens.</p> : null}
+      {error ? <div role="alert" className="mt-8"><p>{error === "timeout" ? "De gegevensbron reageert te langzaam." : "De gegevensbron is tijdelijk niet bereikbaar."}</p><button type="button" className="mt-4 underline" onClick={onRetry}>Opnieuw proberen</button></div> : isLoading ? (
         <p className="mt-8 max-w-2xl border-y border-[#DCE1DC] py-8 text-sm leading-6 text-[#65736C] sm:text-base" role="status">
           {t("inspiration.loadingStatus")}
         </p>

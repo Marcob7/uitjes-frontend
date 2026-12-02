@@ -235,7 +235,7 @@ export default function NavBar({ position = "absolute" }: NavBarProps) {
       observer?.disconnect();
       resizeObserver?.disconnect();
     };
-  }, [pathname]);
+  }, [pathname, unlocalizedPathname]);
 
   return (
     <header

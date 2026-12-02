@@ -5,12 +5,10 @@ import { redirect } from "next/navigation";
 
 import CityExplorePage from "@/components/city-explore/page";
 import DiscoverCityChoiceFlow from "@/components/city-explore/DiscoverCityChoiceFlow";
-import type { BackendEvent } from "@/components/city-explore/types";
 import { getEventsWithFallback } from "@/components/city-explore/utils";
-import {
-  getCityContentByCity,
-  type CityContentItem,
-} from "@/lib/api/cityContent";
+import { getCityContentEvents } from "@/lib/ontdek/cityContent";
+import { CityContentTimeoutError } from "@/lib/api/cityContent";
+import CityContentError from "@/components/city-explore/CityContentError";
 import { isCityContentCity } from "@/lib/cityContentCities";
 import { findCity, getCityLabel, normalizeCitySlug } from "@/lib/cityConfig";
 import { getRequestLocale, getRequestPathname } from "@/lib/i18n/request";
@@ -79,64 +77,18 @@ function getCitySlugFromQuery(query: string | undefined) {
   return findCity(normalizedQuery)?.value ?? null;
 }
 
-function mapCityContentToBackendEvent(
-  item: CityContentItem,
-  fallbackCity: string
-): BackendEvent {
-  const isFoodDrink = item.kind === "food_drink";
-
-  return {
-    id: item.id ?? 0,
-    slug: item.slug,
-    title: item.title ?? "Onbekende plek",
-    city: item.city ?? fallbackCity,
-    venue: item.venue,
-    start_at: isFoodDrink ? null : item.startAt,
-    end_at: isFoodDrink ? null : item.endAt,
-    date_text: null,
-    is_ongoing: false,
-    is_free: item.isFree,
-    price_min: null,
-    price_note: item.priceNote,
-    source_url: item.sourceUrl,
-    latitude: item.latitude,
-    longitude: item.longitude,
-    summary: item.summary,
-    image: item.imageUrl,
-    imageAlt: item.imageAlt,
-    priority_score: item.priorityScore,
-    rating_value: item.ratingValue,
-    review_count: item.reviewCount,
-    rating_source: item.ratingSource,
-    rating_max: item.ratingMax,
-    reviews_href: item.reviewsHref,
-    featured: item.featured,
-    editors_pick: item.editorsPick,
-    hidden_gem: item.hiddenGem,
-    category_label: item.category,
-    kind: item.kind,
-    tags: item.tags,
-    status:
-      item.statusOverride ||
-      (isFoodDrink ? "Eten & drinken" : item.startAt ? null : "Plan dit moment"),
-  };
-}
-
-async function getCityContentEvents(city: string): Promise<BackendEvent[]> {
-  // An empty response is a valid empty state. A failed, timed-out, or invalid
-  // response is not: letting it reach the route error boundary keeps those
-  // two situations distinct and makes the existing retry control useful.
-  const cityContent = await getCityContentByCity(city, { throwOnError: true });
-
-  return cityContent.map((item) => mapCityContentToBackendEvent(item, city));
-}
 
 async function BackendCityExplorePage({
   city,
 }: {
   city: string;
 }) {
-  const events = await getCityContentEvents(city);
+  let events;
+  try {
+    events = await getCityContentEvents(city);
+  } catch (error) {
+    return <CityContentError timeout={error instanceof CityContentTimeoutError} />;
+  }
 
   return (
     <CityExplorePage

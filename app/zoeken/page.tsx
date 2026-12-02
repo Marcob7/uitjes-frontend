@@ -17,6 +17,7 @@ type SearchPageProps = {
   searchParams?: {
     query?: string;
     q?: string;
+    demo?: string;
   };
 };
 
@@ -54,8 +55,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     { eyebrow: t("search.linkFamilyEyebrow"), title: t("search.linkFamilyTitle"), description: t("search.linkFamilyDescription"), href: buildSearchHref(locale, { query: "kinderen", category: "met-kinderen" }) },
     { eyebrow: t("search.linkCityEyebrow"), title: t("search.linkCityTitle"), description: t("search.linkCityDescription"), href: localePathname("/ontdek", locale) },
   ];
+  const isDemo = searchParams?.demo === "1";
   const searchState = query
-    ? await getGeneralSearchResults(query)
+    ? await getGeneralSearchResults(query, isDemo ? "demo" : "live")
     : { status: "empty" as const, results: [] };
   return (
     <main className="min-h-screen bg-[#f7faf6] text-[#22312a]">
@@ -73,6 +75,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               initialQuery={query}
               className="mt-5 max-w-4xl"
             />
+
+            {query ? <p className="mt-3 text-sm text-[#526159]">{isDemo ? (locale === "en" ? "Demo results" : "Demoresultaten") : (locale === "en" ? "Live results" : "Actuele resultaten")} · <Link className="underline underline-offset-4" href={`${localePathname("/zoeken", locale)}?query=${encodeURIComponent(query)}${isDemo ? "" : "&demo=1"}`}>{isDemo ? (locale === "en" ? "View live results" : "Bekijk actuele resultaten") : (locale === "en" ? "View demo results" : "Bekijk demoresultaten")}</Link></p> : null}
 
             <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-[#68746d]">
               <span className="font-semibold text-[#3d5146]">{t("search.popular")}</span>
@@ -93,6 +97,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       {query ? (
         <SearchResultsExperience
           query={query}
+          demo={isDemo}
           results={searchState.status === "success" || searchState.status === "partial" ? searchState.results : []}
           error={searchState.status === "error"}
           partial={searchState.status === "partial"}

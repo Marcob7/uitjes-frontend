@@ -1,4 +1,6 @@
 export const CITY_CONTENT_CITY_SLUGS = [
+  "alkmaar",
+  "amsterdam",
   "amersfoort",
   "harderwijk",
   "lelystad",

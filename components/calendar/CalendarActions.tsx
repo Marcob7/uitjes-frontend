@@ -66,11 +66,12 @@ export default function CalendarActions({
       if (keyEvent.shiftKey && document.activeElement === first) { keyEvent.preventDefault(); last.focus(); }
       else if (!keyEvent.shiftKey && document.activeElement === last) { keyEvent.preventDefault(); first.focus(); }
     };
+    const trigger = triggerRef.current;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
     window.setTimeout(() => focusable()[0]?.focus(), 0);
-    return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", onKeyDown); triggerRef.current?.focus(); };
+    return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", onKeyDown); trigger?.focus(); };
   }, [isOpen, isPortalReady]);
 
   if (!canAddToCalendar || !calendarEvent) return null;

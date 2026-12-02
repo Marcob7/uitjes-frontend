@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 
 import { localePathname, type Locale } from "@/lib/i18n/config";
 import { normalizeSearchQuery } from "@/lib/searchIntent";
@@ -55,7 +55,7 @@ export function useSearchResultsUrlState(locale: Locale) {
   const activeQuery = normalizeSearchQuery(
     searchParams.get("query") ?? searchParams.get("q")
   );
-  const filters = readFilters(searchParams);
+  const filters = useMemo(() => readFilters(new URLSearchParams(filterSignature)), [filterSignature]);
   const sort = getSort(searchParams);
 
   function updateUrl(
@@ -91,6 +91,7 @@ export function useSearchResultsUrlState(locale: Locale) {
 
   return {
     activeQuery,
+    activeDemo: searchParams.get("demo") === "1",
     filterSignature,
     filters,
     isPending,

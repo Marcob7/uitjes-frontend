@@ -253,23 +253,6 @@ function ResultRow({
   );
 }
 
-function InfoBlock({
-  title,
-  text,
-}: {
-  title: string;
-  text: string;
-}) {
-  return (
-    <div>
-      <h2 className="text-sm font-semibold text-[#1D5A46]">{title}</h2>
-      <p className="mt-2 max-w-sm text-sm leading-6 text-[#65736C]">
-        {text}
-      </p>
-    </div>
-  );
-}
-
 function ActivityIcon({ type }: { type: string }) {
   const isWalk = /wand|route|park/i.test(type);
 

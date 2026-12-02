@@ -6,7 +6,8 @@ export type InspirationCategorySlug =
   | "gratis"
   | "binnen"
   | "buiten"
-  | "romantisch";
+  | "romantisch"
+  | "overig";
 
 export type InspirationLocationMode = "nearby" | "surprise" | "city";
 
@@ -61,6 +62,7 @@ export const inspirationCategoryLabels: Record<InspirationCategorySlug, string> 
   binnen: "Binnen",
   buiten: "Buiten",
   romantisch: "Romantisch",
+  overig: "Uitje",
 };
 
 export const inspirationCategoryDescriptions: Record<InspirationCategorySlug, string> = {
@@ -80,6 +82,7 @@ export const inspirationCategoryDescriptions: Record<InspirationCategorySlug, st
     "Buitenideeen met lucht, groen, water of genoeg ruimte om te dwalen.",
   romantisch:
     "Sfeervolle plekken voor samen, van rustig tot net wat specialer.",
+  overig: "Overige uitjes.",
 };
 
 export const featuredInspirationCities = [

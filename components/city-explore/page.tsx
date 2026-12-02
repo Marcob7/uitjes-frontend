@@ -12,8 +12,6 @@ import type {
 } from "./types";
 import {
   buildExploreCards,
-  filterCardsByPlannerProgress,
-  filterCardsByResultFilters,
   getEventsWithFallback,
   getSafeCityTheme,
 } from "./utils";
@@ -25,6 +23,7 @@ import {
   type DiscoverView,
 } from "./discoverUrl";
 import { useLocale } from "@/components/i18n/LocaleProvider";
+import { selectDiscoverCards } from "@/lib/ontdek/wizardResults";
 import { localePathname } from "@/lib/i18n/config";
 
 const PLANNER_STEP_COUNT = 3;
@@ -39,8 +38,8 @@ export default function CityExplorePage({
   const searchParams = useSearchParams();
   const discoverQuery = searchParams.toString();
   const urlState = useMemo(
-    () => getDiscoverUrlState(new URLSearchParams(discoverQuery), city),
-    [city, discoverQuery]
+    () => getDiscoverUrlState(new URLSearchParams(discoverQuery), city, !useEventFallback && (city === "alkmaar" || city === "amsterdam")),
+    [city, discoverQuery, useEventFallback]
   );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [currentStep, setCurrentStep] = useState(1);
@@ -74,35 +73,15 @@ export default function CityExplorePage({
     );
   }, [city, cityLabel, cityTheme.fallbackImage, displayEvents, useEventFallback]);
 
-  const plannerFilteredCards = useMemo(() => {
-    return filterCardsByPlannerProgress(
-      cards,
-      plannerSelections,
-      completedStepCount
-    );
-  }, [cards, completedStepCount, plannerSelections]);
-
-  const filteredCards = useMemo(() => {
-    return filterCardsByResultFilters(plannerFilteredCards, resultFilters);
-  }, [plannerFilteredCards, resultFilters]);
+  const filteredCards = useMemo(
+    () => selectDiscoverCards(cards, plannerSelections, completedStepCount, resultFilters, !useEventFallback),
+    [cards, plannerSelections, completedStepCount, resultFilters, useEventFallback]
+  );
 
   const previewCards = useMemo(() => {
-    if (
-      !plannerSelections.companion ||
-      !plannerSelections.moment ||
-      !plannerSelections.vibe
-    ) {
-      return [];
-    }
-
-    const fullyMatchedCards = filterCardsByPlannerProgress(
-      cards,
-      plannerSelections,
-      PLANNER_STEP_COUNT
-    );
-
-    return filterCardsByResultFilters(fullyMatchedCards, resultFilters);
-  }, [cards, plannerSelections, resultFilters]);
+    if (!plannerSelections.companion || !plannerSelections.moment || !plannerSelections.vibe) return [];
+    return selectDiscoverCards(cards, plannerSelections, PLANNER_STEP_COUNT, resultFilters, !useEventFallback);
+  }, [cards, plannerSelections, resultFilters, useEventFallback]);
 
   // The query string is the persistent source of truth. Keeping the local
   // state in lockstep also makes browser back/forward restore the exact result
@@ -150,7 +129,8 @@ export default function CityExplorePage({
 
   function openPlannerAtStep(step = 1) {
     setCurrentStep(step);
-    router.replace(buildDiscoverUrl(city, plannerSelections), { scroll: false });
+    const url = buildDiscoverUrl(city, plannerSelections);
+    router.replace(`${url}&planner=1`, { scroll: false });
   }
 
   function handlePlannerSelectionChange(
