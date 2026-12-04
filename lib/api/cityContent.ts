@@ -346,6 +346,17 @@ async function fetchCityContentPage(
   }
 }
 
+/** One bounded page, retaining the server's pagination information. */
+export async function getCityContentPage(params: CityContentParams, options: CityContentFetchOptions = {}) {
+  const page = await fetchCityContentPage(params, options);
+  return {
+    results: page.results.map(normalizeCityContentItem),
+    count: page.count ?? null,
+    hasMore: page.has_more === true && page.next_offset != null,
+    nextOffset: page.has_more === true ? page.next_offset ?? null : null,
+  };
+}
+
 // Public helper for list/cards. Pass `fallback` when a caller wants to keep
 // existing dummy data visible while the backend is offline or still warming up.
 export async function getCityContent(

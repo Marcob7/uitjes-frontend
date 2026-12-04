@@ -571,7 +571,7 @@ export function InspirationChoiceFlow({
   return (
     <main className="min-h-screen bg-[#F6F5F0] pb-16 pt-32 text-[#29342F] lg:pt-48">
       {selectedCity && !isFlowOpen && !cityContentError ? <p role="status" className="mx-auto max-w-[1214px] px-4 text-sm">{isCityContentCity(selectedCity) ? "Niet alle voorkeuren zijn te controleren met de beschikbare gegevens." : "Demogegevens"}</p> : null}
-      {cityContentError && !isFlowOpen ? <div role="alert" className="mx-auto max-w-[1214px] px-4 py-4"><p>{cityContentError === "timeout" ? "De gegevensbron reageert te langzaam." : "De gegevensbron is tijdelijk niet bereikbaar."}</p><button type="button" className="underline" onClick={() => setRetryCount((count) => count + 1)}>Opnieuw proberen</button></div> : null}
+      {cityContentError && !isFlowOpen ? <div role="alert" className="mx-auto max-w-[1214px] px-4 py-4"><p>{cityContentError === "timeout" ? "De gegevensbron reageert te langzaam." : "De gegevensbron is tijdelijk niet bereikbaar."}</p><button type="button" className="underline" onClick={() => setRetryCount((count) => count + 1)}>Opnieuw proberen</button>{" "}<button type="button" className="ml-4 underline" onClick={openFlowAtCityStep}>Kies een andere stad</button></div> : null}
       <div aria-hidden={isFlowOpen || Boolean(cityContentError)} className={isFlowOpen || cityContentError ? "hidden" : undefined}>
         <CityExploreResultsSection
           cityLabel={selectedCityLabel ?? "Nederland"}
@@ -596,7 +596,7 @@ export function InspirationChoiceFlow({
           currentStep={currentStep}
           onStepChange={setCurrentStep}
           onComplete={finishFlow}
-          onViewAllResults={viewAllResults}
+          onViewAllResults={currentStep === inspirationFlowSteps.length ? finishFlow : viewAllResults}
           onEditChoices={() => setCurrentStep(1)}
           secondaryAction={selectedCity ? { label: t("inspiration.allResults"), onClick: viewAllResults } : undefined}
           showProgress={({ stepNumber }) => stepNumber > 1}
@@ -676,7 +676,7 @@ export function InspirationChoiceFlow({
                     cityInputRef.current?.focus();
                   }}
                   onCityHover={setActiveCityIndex}
-                  onCityMouseDown={selectCity}
+                  onChooseCity={selectCity}
                   onSelectCityFromInput={selectCityFromInput}
                   onClearCity={clearCity}
                   onRequestLocation={requestLocation}

@@ -1,6 +1,7 @@
 import { normalizeRating, normalizeRatingMaximum, reviewUrl } from "@/lib/reviewData";
 import { getCityConfig } from "@/lib/cityConfig";
 import { resolveActivityImage } from "@/lib/activityImages";
+import { formatLivePrice } from "@/lib/livePrice";
 import {
   APELDOORN_DUMMY_EVENTS,
   CITY_EDITORIAL_CONTENT,
@@ -233,6 +234,7 @@ export function formatTimeRange(startAt: string | null, endAt: string | null) {
   if (!startAt) return "Tijd volgt";
 
   const start = new Date(startAt);
+  if (Number.isNaN(start.getTime())) return "Tijd volgt";
   const startTime = start.toLocaleTimeString("nl-NL", {
     hour: "2-digit",
     minute: "2-digit",
@@ -241,6 +243,7 @@ export function formatTimeRange(startAt: string | null, endAt: string | null) {
   if (!endAt) return startTime;
 
   const end = new Date(endAt);
+  if (Number.isNaN(end.getTime())) return startTime;
   const endTime = end.toLocaleTimeString("nl-NL", {
     hour: "2-digit",
     minute: "2-digit",
@@ -250,19 +253,8 @@ export function formatTimeRange(startAt: string | null, endAt: string | null) {
 }
 
 function formatPrice(event: BackendEvent) {
-  if (event.price_note?.trim()) {
-    return event.price_note.trim();
-  }
-
-  if (event.is_free || event.price_min === 0) {
-    return "Gratis";
-  }
-
-  if (typeof event.price_min === "number") {
-    return `€ ${event.price_min.toFixed(2).replace(".", ",")}`;
-  }
-
-  return undefined;
+  if (!event.price_note?.trim() && event.is_free !== true && event.price_min == null) return undefined;
+  return formatLivePrice({ priceNote: event.price_note, isFree: event.is_free, priceMin: event.price_min });
 }
 
 function formatDistance(event: BackendEvent) {
@@ -369,6 +361,7 @@ export function buildExploreCards(
   citySlug?: string
 ): ExploreCard[] {
   if (activeTab !== "events") {
+    if (!useMockFallback) return [];
     return mockCardsByCategory[activeTab].map((card) => ({
       ...card,
       image: resolveActivityImage({ image: card.image, category: card.label, title: card.title, tags: card.tags }),
@@ -394,7 +387,7 @@ export function buildExploreCards(
       isLive: !useMockFallback,
       title: event.title || "Onbekend event",
       label: event.category_label || (event.is_free ? "Free event" : "Event"),
-      time: formatTimeRange(event.start_at, event.end_at),
+      time: !event.start_at && ["activity", "place", "food_drink"].includes(event.kind ?? "") ? "" : formatTimeRange(event.start_at, event.end_at),
       location: formatVenue(event.venue, cityLabel),
       image: resolveActivityImage({ image: event.image, id: event.id, slug: event.slug, category: event.category_label, kind: event.kind, title: event.title, tags: event.tags }),
       imageAlt: event.image ? event.imageAlt : "",
@@ -402,13 +395,11 @@ export function buildExploreCards(
         `/ontdek/${event.slug || slugify(event.title || `event-${event.id}`)}${!useMockFallback ? "?source=api" : ""}`,
         event.city || citySlug
       ),
-      description:
-        event.summary ||
-        "Een zorgvuldig geselecteerd moment dat goed past in een spontane stadsdag.",
+      description: event.summary || (useMockFallback ? "Een zorgvuldig geselecteerd moment dat goed past in een spontane stadsdag." : undefined),
       price: formatPrice(event),
       isFree: event.is_free,
       priceMin: event.price_min,
-      distance: formatDistance(event),
+      distance: !useMockFallback && event.walk_minutes == null ? undefined : formatDistance(event),
       status: formatStatus(event),
       ratingValue: normalizeRating(event.rating_value ?? event.rating, ratingMax),
       reviewCount: normalizeReviewCount(event.review_count),

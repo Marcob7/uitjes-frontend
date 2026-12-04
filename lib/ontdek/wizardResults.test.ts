@@ -46,6 +46,44 @@ test("the separate inspiration wizard keeps limited live payload for all answers
   }
 });
 
+test("pilot is available only for its matching direction across all audiences and moments", () => {
+  for (const audience of ["solo", "date", "gezin", "vrienden"] as const) {
+    for (const vibe of ["cultureel", "actief", "eten-drinken", "relaxed"] as const) {
+      for (const moment of ["nu", "vanavond", "morgen", "weekend"] as const) {
+        assert.equal(selectDiscoverCards(cards, { companion: audience, moment, vibe }, 3, [], true).length, vibe === "eten-drinken" ? 1 : 0, `ontdek ${audience}/${moment}/${vibe}`);
+      }
+      for (const moment of ["nu", "vanavond", "weekend", "later"]) {
+        assert.equal(getLiveInspirationResults([normalized], "alkmaar", { audience, moment, vibe }).length, vibe === "eten-drinken" ? 1 : 0, `inspiratie ${audience}/${moment}/${vibe}`);
+      }
+    }
+  }
+});
+
+test("both live wizards exclude directions without matching evidence", () => {
+  const museum = normalizeCityContentItem({ id: 2, slug: "museum", title: "Museum", city: "alkmaar", kind: "activity", category: "Museum", tags: [] });
+  const museumCards = buildExploreCards("events", [mapCityContentToBackendEvent(museum, "alkmaar")], "Alkmaar", "", false, "alkmaar");
+  const choices = { companion: "solo", moment: "nu", vibe: "cultureel" } as const;
+  assert.deepEqual(selectDiscoverCards([...cards, ...museumCards], choices, 3, [], true).map((card) => card.title), ["Museum"]);
+  assert.deepEqual(getLiveInspirationResults([normalized, museum], "alkmaar", { audience: "solo", moment: "nu", vibe: "cultureel" }).map((item) => item.title), ["Museum"]);
+});
+
+test("directions use positive evidence and support multiple categories", () => {
+  const items = [
+    normalizeCityContentItem({ id: 2, title: "Museum", city: "alkmaar", kind: "activity", category: "Museum" }),
+    normalizeCityContentItem({ id: 3, title: "Sport", city: "alkmaar", kind: "activity", tags: ["sport"] }),
+    normalizeCityContentItem({ id: 4, title: "Museumcafé", city: "alkmaar", kind: "food_drink", category: "Museum", tags: ["sport"] }),
+    normalizeCityContentItem({ id: 5, title: "Overig", city: "alkmaar", kind: "activity" }),
+    normalized,
+  ];
+  const allCards = buildExploreCards("events", items.map((item) => mapCityContentToBackendEvent(item, "alkmaar")), "Alkmaar", "", false);
+  for (const [vibe, expected] of [["cultureel", ["Museum", "Museumcafé"]], ["actief", ["Sport", "Museumcafé"]], ["eten-drinken", ["Museumcafé", payload.title]]] as const) {
+    assert.deepEqual(selectDiscoverCards(allCards, { companion: "solo", moment: "nu", vibe }, 3, [], true).map((card) => card.title).sort(), [...expected].sort());
+    assert.deepEqual(getLiveInspirationResults(items, "alkmaar", { vibe }).map((item) => item.title).sort(), [...expected].sort());
+  }
+  assert.equal(selectDiscoverCards(allCards, {}, 0, [], true).length, 5);
+  assert.equal(getLiveInspirationResults(items, "alkmaar", {}).length, 5);
+});
+
 test("demo wizard retains its original hard matching and result filters", () => {
   const demo = buildExploreCards("events", HAARLEM_DUMMY_EVENTS, "Haarlem", "", true, "haarlem");
   const choices = { companion: "date", moment: "vanavond", vibe: "eten-drinken" } as const;

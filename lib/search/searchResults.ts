@@ -1,3 +1,4 @@
+import { formatLivePrice } from "@/lib/livePrice";
 import {
   inspirationResults,
   type InspirationResult,
@@ -280,15 +281,6 @@ function mapInspirationResult(
   };
 }
 
-function formatPrice(item: CityContentItem) {
-  if (item.priceNote) return item.priceNote;
-  if (item.isFree || item.priceMin === 0) return "Gratis";
-  if (typeof item.priceMin === "number") {
-    return `EUR ${item.priceMin.toFixed(2).replace(".", ",")}`;
-  }
-  return null;
-}
-
 function getCityDisplayLabel(value: string) {
   return getCityLabel(value) ?? value;
 }
@@ -337,7 +329,7 @@ function mapCityContentResult(
   const cityLabel = getCityDisplayLabel(item.cityName ?? item.city ?? "Nederland");
   const citySlug = normalizeCitySlug(item.city ?? item.cityName ?? "");
   const location = compactStrings([item.venue ?? item.address, cityLabel]).join(" · ");
-  const price = formatPrice(item);
+  const price = formatLivePrice(item);
 
   return {
     id: `city-content:${item.id ?? item.slug ?? item.title}`,

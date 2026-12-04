@@ -31,7 +31,7 @@ test("Alkmaar live restaurant is a food card without invented details or marker"
   assert.ok(card.image);
   assert.equal(card.imageAlt, "");
   assert.equal(card.price, undefined);
-  assert.equal(card.time, "Tijd volgt");
+  assert.equal(card.time, "");
   assert.equal(card.ratingValue, null);
   assert.equal(card.ratingMax, null);
   assert.equal(card.reviewCount, null);

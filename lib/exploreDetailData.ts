@@ -7,6 +7,7 @@ import { slugify } from "@/components/city-explore/utils";
 import type { CityContentItem } from "@/lib/api/cityContent";
 import { normalizeCitySlug } from "@/lib/cityConfig";
 import { resolveActivityImage } from "@/lib/activityImages";
+import { formatLivePrice } from "@/lib/livePrice";
 
 export type ExploreDetailItem = {
   eventId?: number | null;
@@ -136,21 +137,6 @@ function formatDateTimeRange(startAt: string | null, endAt: string | null) {
   return `${date} | ${startTime} - ${endTime}`;
 }
 
-function formatCityContentPricing(item: CityContentItem) {
-  if (item.priceNote) return item.priceNote;
-  if (item.isFree) return "Gratis";
-  if (typeof item.priceMin === "number" && typeof item.priceMax === "number") {
-    if (item.priceMin === item.priceMax) return `EUR ${item.priceMin.toFixed(2).replace(".", ",")}`;
-    return `EUR ${item.priceMin.toFixed(2).replace(".", ",")} - EUR ${item.priceMax
-      .toFixed(2)
-      .replace(".", ",")}`;
-  }
-  if (typeof item.priceMin === "number") {
-    return `Vanaf EUR ${item.priceMin.toFixed(2).replace(".", ",")}`;
-  }
-  return undefined;
-}
-
 function getFallbackImage(
   image?: string | null,
   category?: string | null,
@@ -172,12 +158,15 @@ export function mapCityContentToExploreDetail(
   const title = item.title || titleFromSlug(slug);
   const category = item.category || (item.kind === "food_drink" ? "Eten & drinken" : "Moment");
   const image = getFallbackImage(item.imageUrl, category, item.kind, title, item.tags, item.id, item.slug);
-  const pricing = formatCityContentPricing(item);
+  const pricing = formatLivePrice(item);
   const isFoodDrink = item.kind === "food_drink";
+  const isPermanent = item.kind === "activity" || item.kind === "place" || isFoodDrink;
+  const status = isPermanent && !item.statusOverride && item.status === "Datum nog te controleren" ? null : item.status;
+  const validStart = item.startAt && !Number.isNaN(new Date(item.startAt).getTime()) ? item.startAt : null;
   const dateLabel =
     item.rawDateText ||
     item.dateText ||
-    (item.startAt ? formatDateTimeRange(item.startAt, item.endAt) : null);
+    (validStart ? formatDateTimeRange(validStart, item.endAt) : null);
   const openingHours =
     item.openingHoursText || (!isFoodDrink && dateLabel ? dateLabel : undefined);
   const effectiveAddress = item.address || item.venueAddress || undefined;
@@ -200,7 +189,7 @@ export function mapCityContentToExploreDetail(
     kind: item.kind,
     city,
     category: category.toUpperCase(),
-    status: isFoodDrink ? "ETEN & DRINKEN" : item.status?.toUpperCase() || "PLAN DIT MOMENT",
+    status: isFoodDrink ? "ETEN & DRINKEN" : status?.toUpperCase() || (isPermanent || dateLabel ? "PLAN DIT MOMENT" : "DATUM NOG TE CONTROLEREN"),
     subtitle: [category, item.venue || city, dateLabel, pricing].filter(Boolean).join(" | "),
     heroImage: image,
     heroImageAlt: item.imageUrl ? item.imageAlt || title : "",
@@ -215,7 +204,7 @@ export function mapCityContentToExploreDetail(
     aboutTitle: "Over deze plek",
     aboutText,
     description: item.summary && item.summary !== aboutText ? item.summary : undefined,
-    calendar: item.startAt ? { startAt: item.startAt, endAt: item.endAt } : undefined,
+    calendar: validStart ? { startAt: validStart, endAt: item.endAt } : undefined,
     tags,
     links: {
       sourceUrl: item.sourceUrl,

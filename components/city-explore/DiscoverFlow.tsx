@@ -75,10 +75,13 @@ type DiscoverFlowProps = {
   selections: PlannerSelections;
   currentStep: number;
   onStepChange: (step: number) => void;
+  onEditChoices: () => void;
   onSelectionChange: (key: PlannerSelectionKey, value: PlannerSelectionValue) => void;
   previewCards: ExploreCard[];
   onComplete: () => void;
   onViewAllResults: () => void;
+  isDemo: boolean;
+  dataNotice?: ReactElement | null;
 };
 
 const DISCOVER_QUESTION_DEFINITIONS = [
@@ -143,10 +146,13 @@ export default function DiscoverFlow({
   selections,
   currentStep,
   onStepChange,
+  onEditChoices,
   onSelectionChange,
   previewCards,
   onComplete,
   onViewAllResults,
+  isDemo,
+  dataNotice,
 }: DiscoverFlowProps) {
   const { locale, t } = useLocale();
   const flowSteps = useMemo(() => getFlowSteps(t), [t]);
@@ -164,7 +170,7 @@ export default function DiscoverFlow({
 
     onSelectionChange(step.id, value as PlannerSelectionValue);
     setIsTransitioning(true);
-    window.setTimeout(() => onStepChange(safeStep + 1), 160);
+    onStepChange(safeStep + 1);
   }
 
   return (
@@ -173,8 +179,8 @@ export default function DiscoverFlow({
       currentStep={currentStep}
       onStepChange={onStepChange}
       onComplete={onComplete}
-      onViewAllResults={onViewAllResults}
-      onEditChoices={() => onStepChange(1)}
+      onViewAllResults={safeStep === totalSteps ? onComplete : onViewAllResults}
+      onEditChoices={onEditChoices}
       secondaryAction={{ label: t("discover.allResults"), onClick: onViewAllResults }}
       showProgress={({ stepNumber }) => stepNumber > 1}
       showFooter={({ stepNumber }) => stepNumber > 1}
@@ -187,9 +193,10 @@ export default function DiscoverFlow({
       {({ isResultsStep }) =>
         isResultsStep ? (
           <FullscreenChoiceResults
-            description={visiblePreviewCards.length === 1 ? t("discover.resultInCity", { city: cityLabel }) : t("discover.resultsInCity", { count: visiblePreviewCards.length, city: cityLabel })}
+            description={dataNotice ? "" : visiblePreviewCards.length === 1 ? t("discover.resultInCity", { city: cityLabel }) : t("discover.resultsInCity", { count: visiblePreviewCards.length, city: cityLabel })}
           >
-            {visiblePreviewCards.length ? (
+            {isDemo ? <p role="status" className="mt-3 text-sm">Demogegevens</p> : null}
+            {dataNotice ? <div className="mt-8">{dataNotice}</div> : visiblePreviewCards.length ? (
               <div className="mt-8 grid gap-3 sm:grid-cols-2 sm:gap-4">
                 {visiblePreviewCards.map((card) => (
                   <ExploreCardItem key={card.id} card={card} />

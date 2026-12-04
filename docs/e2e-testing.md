@@ -1,7 +1,6 @@
 # E2E-testen
 
-De frontend heeft één minimale Playwright-rooktest die de homepagezoekopdracht
-in Chromium doorloopt. Start hem vanuit `frontend`:
+De frontend heeft Playwright-tests voor de homepagezoekopdracht en beide keuzeprocessen. Start ze vanuit `frontend`:
 
 ```powershell
 npm install
@@ -9,10 +8,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright start zelf de Next.js-ontwikkelserver op `127.0.0.1:3100`, wacht tot
-`/nl` bereikbaar is en ruimt de server na de test weer op. Er is één headless
-Chromium-project en `reuseExistingServer` staat uit, zodat de test nooit per
-ongeluk tegen een toevallig draaiende server test.
+Playwright start een geïsoleerde fixture-API op `localhost:3199` en de Next.js-ontwikkelserver op `localhost:3103`, en ruimt beide na de test op. De API levert uitsluitend testrecords; Amsterdam is leeg en Amersfoort simuleert een fout. `reuseExistingServer` staat uit. Normaal gebruikt Playwright zijn geïnstalleerde Chromium; met `PLAYWRIGHT_CHROMIUM_EXECUTABLE` kan een bestaande compatibele browser worden gekozen.
 
 Bij een fout schrijft Playwright screenshots en traces naar `test-results/` en
 het HTML-rapport naar `playwright-report/`. Beide mappen staan in `.gitignore`.
@@ -22,18 +18,10 @@ Open na een mislukte run het rapport met:
 npx playwright show-report
 ```
 
-De rooktest controleert alleen stabiel browsergedrag: homepage laden,
-zoekveld invullen, via de knop zoeken, navigatie naar `/nl/zoeken?query=museum`
-en het behouden van de term in het zoekveld. Hij verwacht geen vaste
-backendresultaten; de zoekpagina mag daarom een geldige resultaten-, lege of
-foutstatus tonen.
+De keuzeproces-tests doorlopen stadkeuze, antwoorden, preview, resultaten, filters, detail, stadwissel, lege en foutrespons en demo. Ze bewijzen niet de toestand van de publieke backend of de definitieve handmatige acceptatie.
 
 Deze lokale Playwright-browser draait naast de testserver. Dit is onafhankelijk
 van de geïsoleerde Codex-browser, die niet automatisch toegang heeft tot een
 server op de lokale loopbackinterface.
 
-In de huidige Codex-uitvoeringssandbox is loopback-listening geblokkeerd door
-de omgevingsproxy (Next.js meldt dan `EADDRINUSE` en de proxy meldt
-`ECONNREFUSED`). Daardoor kan `npm run test:e2e` daar niet volledig worden
-uitgevoerd. Dit is geen testresultaat; voer hetzelfde commando uit in een
-normale lokale PowerShell-sessie om de browserflow te draaien.
+In een sandbox kan loopbacktoegang geblokkeerd zijn; voer de tests dan uit in een normale lokale PowerShell-sessie. Gebruik `localhost` zoals in de configuratie: een afwijkende hostnaam kan lokale rewrites beïnvloeden.

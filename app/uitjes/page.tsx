@@ -6,10 +6,14 @@ import {
 } from "@/lib/dummy/inspirationResults";
 import { getInspirationDetailHref } from "@/lib/inspiration/href";
 import { unwrapCssImageUrl } from "@/lib/remoteImage";
+import UitjesLive from "./UitjesLive";
+import Link from "next/link";
+import { getRequestLocale } from "@/lib/i18n/request";
+import { localePathname } from "@/lib/i18n/config";
 
 export const metadata = {
-  title: "Voorbeeldresultaten | Uitjes",
-  description: "Een tijdelijke voorbeeldweergave van zoekresultaten.",
+  title: "Uitjes zoeken | Uitjes",
+  description: "Zoek naar uitjes en eetgelegenheden.",
   robots: { index: false, follow: true },
 };
 
@@ -18,6 +22,7 @@ export const runtime = "edge";
 type UitjesPageProps = {
   searchParams?: {
     query?: string;
+    demo?: string;
   };
 };
 
@@ -76,6 +81,8 @@ function getCardImageUrl(image: string) {
 
 export default function UitjesPage({ searchParams }: UitjesPageProps) {
   const query = searchParams?.query?.trim() ?? "";
+  if (searchParams?.demo !== "1") return <UitjesLive query={query} />;
+  const locale = getRequestLocale();
   const results = inspirationResults.filter((result) => matchesQuery(result, query));
   const resultCountLabel = getReadableResultCount(results.length);
 
@@ -93,6 +100,7 @@ export default function UitjesPage({ searchParams }: UitjesPageProps) {
             <p className="max-w-2xl text-sm leading-6 text-[#665d54] sm:text-base">
               Een kleine dummy selectie van activiteiten, routes, horeca en
               gezinsuitjes. Later kan deze pagina dezelfde query gebruiken met echte data.
+              {" "}<Link className="underline" href={`${localePathname("/uitjes", locale)}${query ? `?query=${encodeURIComponent(query)}` : ""}`}>Bekijk actuele resultaten</Link>
             </p>
             <div className="inline-flex w-fit rounded-full border border-[#ded4c7] bg-white px-4 py-2 text-sm font-semibold text-[#4f463d]">
               {resultCountLabel}

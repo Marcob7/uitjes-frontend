@@ -25,6 +25,9 @@ import {
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { selectDiscoverCards } from "@/lib/ontdek/wizardResults";
 import { localePathname } from "@/lib/i18n/config";
+import { getCityContentEvents } from "@/lib/ontdek/cityContent";
+import { CityContentTimeoutError } from "@/lib/api/cityContent";
+import type { BackendEvent } from "./types";
 
 const PLANNER_STEP_COUNT = 3;
 
@@ -34,6 +37,25 @@ export default function CityExplorePage({
   useEventFallback = true,
 }: CityExploreViewProps) {
   const { locale } = useLocale();
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [liveData, setLiveData] = useState<{ city: string; events: BackendEvent[]; error?: "timeout" | "error" } | null>(null);
+  useEffect(() => {
+    if (useEventFallback) return;
+    const controller = new AbortController();
+    setLiveData(null);
+    getCityContentEvents(city, controller.signal).then(
+      (loaded) => { if (!controller.signal.aborted) setLiveData({ city, events: loaded }); },
+      (error) => { if (!controller.signal.aborted) setLiveData({ city, events: [], error: error instanceof CityContentTimeoutError ? "timeout" : "error" }); },
+    );
+    return () => controller.abort();
+  }, [city, useEventFallback, loadAttempt]);
+  const liveReady = useEventFallback || liveData?.city === city;
+  const liveError = !useEventFallback && liveData?.city === city ? liveData.error : undefined;
+  const dataNotice = !liveReady ? (
+    <p role="status">{locale === "en" ? "Loading activities…" : "Uitjes worden geladen…"}</p>
+  ) : liveError ? (
+    <div role="alert"><p>{locale === "en" ? "Activities are temporarily unavailable." : liveError === "timeout" ? "Het ophalen duurt langer dan verwacht." : "De gegevens zijn tijdelijk niet beschikbaar."}</p><button type="button" className="underline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{locale === "en" ? "Try again" : "Opnieuw proberen"}</button></div>
+  ) : null;
   const router = useRouter();
   const searchParams = useSearchParams();
   const discoverQuery = searchParams.toString();
@@ -51,6 +73,7 @@ export default function CityExplorePage({
     () => urlState.resultFilters
   );
   const resultsRef = useRef<HTMLElement | null>(null);
+  const pendingChoiceRef = useRef<{ query: string; step: number } | null>(null);
   // The URL is the only authority for results mode. A city or a partial
   // planner selection never closes the fullscreen wizard by itself.
   const isFlowOpen = !urlState.isResultsOpen;
@@ -59,8 +82,8 @@ export default function CityExplorePage({
   const cityLabel = cityTheme.label;
 
   const displayEvents = useMemo(() => {
-    return useEventFallback ? getEventsWithFallback(city, events) : events;
-  }, [city, events, useEventFallback]);
+    return useEventFallback ? getEventsWithFallback(city, events) : liveData?.city === city ? liveData.events : [];
+  }, [city, events, useEventFallback, liveData]);
 
   const cards = useMemo(() => {
     return buildExploreCards(
@@ -95,12 +118,11 @@ export default function CityExplorePage({
     setCompletedStepCount(completedSteps);
     setResultFilters(urlState.resultFilters);
     setSelectedId(urlState.selectedId);
-    setCurrentStep(
-      urlState.isResultsOpen
-        ? 1
-        : Math.min(completedSteps + 1, PLANNER_STEP_COUNT + 1)
-    );
-  }, [urlState]);
+    const pending = pendingChoiceRef.current;
+    const pendingMatches = pending && pending.query === discoverQuery;
+    setCurrentStep(pendingMatches ? pending.step : urlState.isResultsOpen ? 1 : Math.min(completedSteps + 1, PLANNER_STEP_COUNT + 1));
+    if (pendingMatches) pendingChoiceRef.current = null;
+  }, [urlState, discoverQuery]);
 
   function scrollToSection(target: HTMLElement | null, block: ScrollLogicalPosition) {
     if (!target) {
@@ -133,13 +155,21 @@ export default function CityExplorePage({
     router.replace(`${url}&planner=1`, { scroll: false });
   }
 
+  function editFlowChoices() {
+    if (pendingChoiceRef.current) pendingChoiceRef.current.step = 1;
+    setCurrentStep(1);
+  }
+
   function handlePlannerSelectionChange(
     key: keyof PlannerSelections,
     value: NonNullable<PlannerSelections[keyof PlannerSelections]>
   ) {
     const nextSelections = { ...plannerSelections, [key]: value };
     setPlannerSelections(nextSelections);
-    router.push(buildDiscoverUrl(city, nextSelections), { scroll: false });
+    const url = buildDiscoverUrl(city, nextSelections);
+    const query = url.split("?", 2)[1];
+    pendingChoiceRef.current = query === discoverQuery ? null : { query, step: key === "companion" ? 2 : key === "moment" ? 3 : 4 };
+    router.push(url, { scroll: false });
   }
 
   function handleFlowComplete() {
@@ -246,7 +276,9 @@ export default function CityExplorePage({
       className="min-h-screen bg-[#F6F5F0] pt-32 text-[#171717] lg:pt-48"
       style={{ backgroundColor: "#f8f5f3" }}
     >
-      {!isFlowOpen ? (
+      {!isFlowOpen && useEventFallback ? <p role="status" className="mx-auto max-w-[1214px] px-4 text-sm">Demogegevens</p> : null}
+      {!isFlowOpen && dataNotice ? <div className="mx-auto max-w-[1214px] px-4 py-8">{dataNotice}</div> : null}
+      {!isFlowOpen && !dataNotice ? (
         <CityExploreResultsSection
           cityLabel={cityLabel}
           filteredCards={filteredCards}
@@ -281,10 +313,13 @@ export default function CityExplorePage({
           selections={plannerSelections}
           currentStep={currentStep}
           onStepChange={setCurrentStep}
+          onEditChoices={editFlowChoices}
           onSelectionChange={handlePlannerSelectionChange}
           previewCards={previewCards}
           onComplete={handleFlowComplete}
           onViewAllResults={handleViewAllResults}
+          isDemo={useEventFallback}
+          dataNotice={dataNotice}
         />
       ) : null}
     </main>

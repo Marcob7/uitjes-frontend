@@ -2,7 +2,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppSelect } from "@/components/ui";
 
 // CitySelect laat de gebruiker een stad kiezen.
@@ -31,10 +31,13 @@ export default function CitySelect({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [isReady, setIsReady] = useState(false);
+  useEffect(() => setIsReady(true), []);
 
   // The URL is authoritative. A caller can supply a selected city for a
   // legacy view, but no city should ever be inferred by this control.
   const currentCity = searchParams.get("city") ?? defaultCity ?? "";
+
 
   // We bewaren de overige filters zodat die niet wegvallen bij city change
   const currentFree = searchParams.get("free") ?? "0";
@@ -48,12 +51,16 @@ export default function CitySelect({
     const params = new URLSearchParams();
 
     params.set("city", nextCity);
+    // A deliberate city choice starts the planner, including API cities that
+    // open results by default when reached through a direct city link.
+    params.set("planner", "1");
 
     if (currentFree === "1") params.set("free", "1");
     if (currentWhen) params.set("when", currentWhen);
 
     // Push naar de nieuwe URL → Next rendert server component opnieuw met nieuwe searchParams
-    router.push(`${discoverBaseUrl}?${params.toString()}`);
+    const destination = `${discoverBaseUrl}?${params.toString()}`;
+    router.push(destination);
   }
 
   return (
@@ -61,6 +68,7 @@ export default function CitySelect({
       id="city-select"
       label={label}
       value={currentCity}
+      disabled={!isReady}
       onChange={(event) => onChangeCity(event.target.value)}
       placeholder={!currentCity ? placeholder : undefined}
       options={cities}

@@ -6,9 +6,6 @@ import { redirect } from "next/navigation";
 import CityExplorePage from "@/components/city-explore/page";
 import DiscoverCityChoiceFlow from "@/components/city-explore/DiscoverCityChoiceFlow";
 import { getEventsWithFallback } from "@/components/city-explore/utils";
-import { getCityContentEvents } from "@/lib/ontdek/cityContent";
-import { CityContentTimeoutError } from "@/lib/api/cityContent";
-import CityContentError from "@/components/city-explore/CityContentError";
 import { isCityContentCity } from "@/lib/cityContentCities";
 import { findCity, getCityLabel, normalizeCitySlug } from "@/lib/cityConfig";
 import { getRequestLocale, getRequestPathname } from "@/lib/i18n/request";
@@ -78,27 +75,6 @@ function getCitySlugFromQuery(query: string | undefined) {
 }
 
 
-async function BackendCityExplorePage({
-  city,
-}: {
-  city: string;
-}) {
-  let events;
-  try {
-    events = await getCityContentEvents(city);
-  } catch (error) {
-    return <CityContentError timeout={error instanceof CityContentTimeoutError} />;
-  }
-
-  return (
-    <CityExplorePage
-      city={city}
-      events={events}
-      useEventFallback={false}
-    />
-  );
-}
-
 export default function OntdekPage({ searchParams }: OntdekPageProps) {
   const query = searchParams?.query?.trim();
   const cityFromQuery = getCitySlugFromQuery(query);
@@ -117,7 +93,7 @@ export default function OntdekPage({ searchParams }: OntdekPageProps) {
   }
 
   if (isCityContentCity(city)) {
-    return <BackendCityExplorePage city={city} />;
+    return <CityExplorePage key={city} city={city} events={[]} useEventFallback={false} />;
   }
 
   const dummyEvents = getEventsWithFallback(city, []);

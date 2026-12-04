@@ -28,7 +28,7 @@ type InspirationCityStepProps = {
   onOpenCityList: () => void;
   onToggleCityList: () => void;
   onCityHover: (index: number) => void;
-  onCityMouseDown: (city: CityOption) => void;
+  onChooseCity: (city: CityOption) => void;
   onSelectCityFromInput: () => void;
   onClearCity: () => void;
   onRequestLocation: () => void;
@@ -57,7 +57,7 @@ export default function InspirationCityStep({
   onOpenCityList,
   onToggleCityList,
   onCityHover,
-  onCityMouseDown,
+  onChooseCity,
   onSelectCityFromInput,
   onClearCity,
   onRequestLocation,
@@ -117,7 +117,7 @@ export default function InspirationCityStep({
             {isCityListOpen ? (
               <div id="inspiration-city-listbox" role="listbox" aria-label={t("inspiration.availableCities")} className="absolute z-20 mt-2 max-h-[min(18rem,45vh)] w-full overflow-y-auto rounded-xl border border-[#DCE1DC] bg-white p-1.5 shadow-[0_20px_45px_rgba(41,52,47,0.16)]">
                 {matchingCities.map((city, index) => (
-                  <button key={city.value} id={`inspiration-city-option-${city.value}`} role="option" aria-selected={city.value === selectedCity} type="button" onMouseEnter={() => onCityHover(index)} onMouseDown={(event) => { event.preventDefault(); onCityMouseDown(city); }} className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#005FCC] ${index === activeCityIndex ? "bg-[#EEF5F0] text-[#173F31]" : "text-[#29342F] hover:bg-[#F4F6F4]"}`}><span>{city.label}</span>{city.value === selectedCity ? <CheckIcon /> : null}</button>
+                  <button key={city.value} id={`inspiration-city-option-${city.value}`} role="option" aria-selected={city.value === selectedCity} type="button" onMouseEnter={() => onCityHover(index)} onClick={() => onChooseCity(city)} className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#005FCC] ${index === activeCityIndex ? "bg-[#EEF5F0] text-[#173F31]" : "text-[#29342F] hover:bg-[#F4F6F4]"}`}><span>{city.label}</span>{city.value === selectedCity ? <CheckIcon /> : null}</button>
                 ))}
                 {matchingCities.length === 0 ? <p className="px-3 py-3 text-sm leading-6 text-[#65736C]">{t("inspiration.unsupportedCity")}</p> : null}
               </div>

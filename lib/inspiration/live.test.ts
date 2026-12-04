@@ -10,13 +10,12 @@ const unknown = normalizeCityContentItem({ id: 2, title: "Onbekend", slug: "onbe
 
 test("Alkmaar uses real results, safe detail link, deduplication and soft preferences", () => {
   const results = getLiveInspirationResults([unknown, restaurant, restaurant], "alkmaar", { audience: "gezin", moment: "weekend", vibe: "eten-drinken" }, [], now);
-  assert.deepEqual(results.map((result) => result.title), ["'t Stokpaardje", "Onbekend"]);
+  assert.deepEqual(results.map((result) => result.title), ["'t Stokpaardje"]);
   assert.equal(results[0].href, "/ontdek/t-stokpaardje?source=api&city=alkmaar");
   assert.deepEqual(results[0].tags, []);
   assert.equal(results[0].ratingValue, null);
   assert.equal(results[0].latitude, null);
-  assert.equal(results[1].category, "overig");
-  assert.equal(results[1].categories.includes("vandaag"), false);
+  assert.equal(getLiveInspirationResults([unknown], "alkmaar", {}, [], now)[0].category, "overig");
   assert.equal(preferenceScore(unknown, { audience: "gezin", moment: "weekend", vibe: "relaxed" }, now), 0);
 });
 
@@ -29,6 +28,22 @@ test("hard filters require positive evidence, while OR within a group remains su
   assert.equal(getLiveInspirationResults(items, "alkmaar", {}, ["food_drink", "outings"], now).length, 2);
   const free = normalizeCityContentItem({ id: 3, title: "Gratis", city: "alkmaar", kind: "activity", is_free: true });
   assert.equal(getLiveInspirationResults([free], "alkmaar", {}, ["free"], now).length, 1);
+});
+
+test("confirmed preferences and dates contribute only when they match", () => {
+  const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1);
+  const nextWeek = new Date(now); nextWeek.setDate(nextWeek.getDate() + 7);
+  const match = normalizeCityContentItem({ id: 4, title: "Sport", city: "alkmaar", kind: "activity", category: "Sport", tags: ["gezin"], start_at: tomorrow.toISOString(), end_at: null });
+  const later = { ...match, startAt: nextWeek.toISOString() };
+  assert.equal(preferenceScore(match, { audience: "gezin", moment: "morgen", vibe: "actief" }, now), 3);
+  assert.equal(preferenceScore(later, { audience: "gezin", moment: "morgen", vibe: "actief" }, now), 2);
+  assert.equal(preferenceScore(unknown, { audience: "gezin", moment: "morgen", vibe: "actief" }, now), 0);
+  const running = { ...match, startAt: new Date(now.getTime() - 1000).toISOString(), endAt: new Date(now.getTime() + 1000).toISOString() };
+  assert.equal(getLiveInspirationResults([running], "alkmaar", { moment: "nu" }, ["now"], now).length, 1);
+  assert.equal(getLiveInspirationResults([match], "alkmaar", { moment: "nu" }, [], now).length, 1);
+  assert.equal(getLiveInspirationResults([match], "alkmaar", { moment: "nu" }, ["now"], now).length, 0);
+  assert.equal(getLiveInspirationResults([match], "alkmaar", {}, ["culture"], now).length, 0);
+  assert.equal(getLiveInspirationResults([match], "alkmaar", {}, ["active"], now).length, 1);
 });
 
 test("Amsterdam empty results and demo data remain separate", () => {

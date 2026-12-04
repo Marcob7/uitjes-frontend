@@ -1,4 +1,5 @@
 import type { CityContentItem } from "@/lib/api/cityContent";
+import { formatLivePrice } from "@/lib/livePrice";
 import { getCityLabel, normalizeCitySlug } from "@/lib/cityConfig";
 import { resolveActivityImage, toCssImageUrl } from "@/lib/activityImages";
 import {
@@ -158,20 +159,6 @@ function getPrimaryCategory(categories: InspirationCategorySlug[]) {
   return categories[0] ?? "overig";
 }
 
-function formatPrice(item: CityContentItem) {
-  if (item.priceNote) return item.priceNote;
-  if (item.isFree || item.priceMin === 0) return "Gratis";
-  if (typeof item.priceMin === "number" && typeof item.priceMax === "number") {
-    return `EUR ${item.priceMin.toFixed(2).replace(".", ",")} - EUR ${item.priceMax
-      .toFixed(2)
-      .replace(".", ",")}`;
-  }
-  if (typeof item.priceMin === "number") {
-    return `Vanaf EUR ${item.priceMin.toFixed(2).replace(".", ",")}`;
-  }
-  return "Prijs onbekend";
-}
-
 function getCityContentHref(item: CityContentItem) {
   if (!item.slug && item.id != null) return `/events/${item.id}`;
   const slug = item.slug ?? normalizeCitySlug(item.title ?? "");
@@ -204,7 +191,7 @@ export function mapCityContentToInspirationResult(
   const description =
     item.summary ??
     item.description ??
-    "Een lokale tip uit de city-content collectie.";
+    "";
   const practicalInfo =
     item.practicalInfo ||
     compactStrings([item.dateText, item.openingHoursText, item.priceNote]).join(" - ") ||
@@ -222,7 +209,7 @@ export function mapCityContentToInspirationResult(
     description,
     practicalInfo,
     tags: item.tags,
-    price: formatPrice(item),
+    price: formatLivePrice(item),
     location,
     image: toCssImageUrl(resolveActivityImage({ image: item.imageUrl, id: item.id, slug: item.slug, category: item.category, kind: item.kind, title: item.title, tags: item.tags })),
     detail: item.description ?? description,

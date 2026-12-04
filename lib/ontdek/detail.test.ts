@@ -17,7 +17,7 @@ test("public id and slug responses preserve real detail and unknown fields", asy
   const detail = await getExploreDetail(real.slug, "alkmaar", "api");
   assert.equal(detail?.practical.address, real.address);
   assert.equal(detail?.aboutText, real.description);
-  assert.equal(detail?.practical.pricing, undefined);
+  assert.equal(detail?.practical.pricing, "Prijs onbekend");
   assert.equal(detail?.practical.openingHours, undefined);
   assert.equal(detail?.latitude, null);
   assert.equal(detail?.ratingValue, null);
